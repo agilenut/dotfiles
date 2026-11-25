@@ -366,11 +366,11 @@ _Boy-scouting, atomic PRs, backward compat, definition of done, under pressure._
 
 ### Definition of Done
 
-| Stage  | Bar                                                                             |
-| ------ | ------------------------------------------------------------------------------- |
-| Commit | code + tests + pre-commit + `/review` + local tests + manual if needed          |
-| Merge  | docs + CI green + security scans + dependency audits                            |
-| Done   | main CI + post-merge checks (staging where there is one) + every AC checked off |
+| Stage  | Bar                                                                                                                                                                   |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Commit | code + tests + pre-commit + `/review` + local tests + manual if needed                                                                                                |
+| Merge  | docs + CI green + security scans + dependency audits                                                                                                                  |
+| Done   | merge commit passed CI (`/pr` waits for its runs; a commit no CI ran on counts as passed) + post-merge test items (staging where there is one) + every AC checked off |
 
 The board's Done column means the Done row. After Done, work goes Live:
 deployed to prod, applied, or published. Release state lives where the
@@ -857,14 +857,20 @@ issues, when to move board items._
   check below. If post-merge CI fails, comment on the failed PR (what
   broke, fix PR link) and keep a running failure log on the issue.
 - **Move a board item to your last allowed column only when all three
-  are true:** every PR the plan lists for the issue, or that references
-  it, is merged (or closed, with the reason noted on the issue) and main
-  CI is green after the last of them; every AC is checked off; and the
-  issue has a comment naming the PRs that shipped it and any AC that
-  changed. That is the Definition of Done's Done row. Your last allowed
-  column is Done unless the project's memory names another. When your
-  last allowed column is Done and the board's "Auto-close issue" workflow
-  is off, close the issue after the move.
+  are true:**
+
+  - every PR the plan lists for the issue, or that references it, is
+    merged (or closed, with the reason noted on the issue), and the last
+    merged PR's merge commit passed CI (`/pr` waits for its runs; a
+    commit no CI ran on counts as passed)
+  - every AC is checked off
+  - the issue has a comment naming the PRs that shipped it and any AC
+    that changed
+
+  That is the Definition of Done's Done row. Your last allowed column is
+  Done unless the project's memory names another. When your last allowed
+  column is Done and the board's "Auto-close issue" workflow is off,
+  close the issue after the move.
 
 ## Worktree
 
