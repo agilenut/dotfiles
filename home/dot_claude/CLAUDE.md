@@ -366,11 +366,11 @@ _Boy-scouting, atomic PRs, backward compat, definition of done, under pressure._
 
 ### Definition of Done
 
-| Stage  | Bar                                                                                                                                                                   |
-| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Commit | code + tests + pre-commit + `/review` + local tests + manual if needed                                                                                                |
-| Merge  | docs + CI green + security scans + dependency audits                                                                                                                  |
-| Done   | merge commit passed CI (`/pr` waits for its runs; a commit no CI ran on counts as passed) + post-merge test items (staging where there is one) + every AC checked off |
+| Stage  | Bar                                                                                                                                                                |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Commit | code + tests + pre-commit + `/review` + local tests + manual if needed                                                                                             |
+| Merge  | docs + CI green + security scans + dependency audits                                                                                                               |
+| Done   | merge commit passed CI (`/pr` decides this, including for a merge commit with no runs) + post-merge test items (staging where there is one) + every AC checked off |
 
 The board's Done column means the Done row. After Done, work goes Live:
 deployed to prod, applied, or published. Release state lives where the
@@ -861,8 +861,7 @@ issues, when to move board items._
 
   - every PR the plan lists for the issue, or that references it, is
     merged (or closed, with the reason noted on the issue), and the last
-    merged PR's merge commit passed CI (`/pr` waits for its runs; a
-    commit no CI ran on counts as passed)
+    merged PR's merge commit passed CI
   - every AC is checked off
   - the issue has a comment naming the PRs that shipped it and any AC
     that changed

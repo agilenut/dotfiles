@@ -17,7 +17,7 @@ _Inspect git and PR data; classify into a state from the table._
 2. Run `git status`, `git branch --show-current`
 3. Run `gh pr view --json number,state,title,body,baseRefName,mergedAt,mergeCommit 2>&1`
 4. Open PR → read CI with `gh pr checks <number>`. A merged PR always
-   starts at MERGED_CI_RUNNING, and only its verdict (step 5) moves it on.
+   starts at MERGED_CI_RUNNING, and only that state's steps move it on.
 
 | State              | Condition                                                                   |
 | ------------------ | --------------------------------------------------------------------------- |
@@ -264,8 +264,13 @@ any line matches PATTERN, instead of succeeding when some line doesn't.
    ```
 
    Then repeat step 1. Still none → transition to POST_MERGE_TESTING or
-   MERGED_DONE, and say in the report that no post-merge runs were found
-   (expected when no workflow runs on main).
+   MERGED_DONE only if no run was meant to start on this merge commit:
+   for example, no workflow file triggers on pushes to `baseRefName`
+   (count a disabled workflow as one that triggers), or the commit message
+   has a skip-CI marker such as `[skip ci]`. A run GitHub never created
+   looks the same as no CI, so if a run was meant to start, or you can't
+   tell, ask the user rather than move on. Say in the report why no run
+   started.
 
 3. **Wait in the background; don't poll with repeated tool calls.** Any run
    not `completed` → run this with `run_in_background: true`; it waits up
