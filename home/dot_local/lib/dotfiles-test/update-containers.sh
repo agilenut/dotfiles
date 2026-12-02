@@ -114,8 +114,8 @@ STUB
   rc=0
   out=$(run_uc --yes) || rc=$?
   expected=$(printf '%s\n' \
-    "compose -p acme-e2e --project-directory $tmp/e2e -f $tmp/e2e/compose.yml -f $tmp/e2e/compose.test.yml up -d --no-deps --no-build proxy" \
-    "compose -p shop --project-directory $tmp/shop -f $tmp/shop/compose.yml up -d --no-deps --no-build db web")
+    "compose -p acme-e2e --project-directory $tmp/e2e -f $tmp/e2e/compose.yml -f $tmp/e2e/compose.test.yml up -d --no-deps --no-build --force-recreate proxy" \
+    "compose -p shop --project-directory $tmp/shop -f $tmp/shop/compose.yml up -d --no-deps --no-build --force-recreate db web")
   if [ "$rc" -eq 0 ] && [ "$(cat "$log")" = "$expected" ]; then
     pass "recreates each project's stale services with its own name, folder, and config files"
   else
@@ -165,7 +165,7 @@ STUB
   : >"$log"
   rc=0
   out=$(run_uc --yes) || rc=$?
-  if [ "$rc" -eq 0 ] && [ "$(head -1 "$log")" = "compose -p acme-e2e --project-directory $tmp/e2e -f $tmp/e2e/compose.yml -f $tmp/e2e/compose.test.yml --env-file $tmp/e2e/test.env up -d --no-deps --no-build proxy" ]; then
+  if [ "$rc" -eq 0 ] && [ "$(head -1 "$log")" = "compose -p acme-e2e --project-directory $tmp/e2e -f $tmp/e2e/compose.yml -f $tmp/e2e/compose.test.yml --env-file $tmp/e2e/test.env up -d --no-deps --no-build --force-recreate proxy" ]; then
     pass "a container started with an env file is recreated with it"
   else
     fail "env-file run wrong (rc=$rc): $(tr '\n' '|' <<<"$out") calls: $(tr '\n' '|' <"$log")"
