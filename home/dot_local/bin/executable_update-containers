@@ -142,12 +142,15 @@ update_containers_group() {
 # Print the compose command for one plan row's fields, one argument per
 # line. `--no-deps` leaves the listed services' dependencies running as they
 # are, and `--no-build` keeps compose from rebuilding anything.
+# `--force-recreate` replaces the listed containers even when their config
+# is unchanged; without it, compose v5.8.1 left a running container on its
+# old image after the image's tag moved to a newer one.
 update_containers_command() {
   local project="$1" dir="$2" files="$3" services="$4" envs="$5" service
   local -a svcs
   printf '%s\n' docker compose
   update_containers_project_args "$project" "$dir" "$files" "$envs"
-  printf '%s\n' up -d --no-deps --no-build
+  printf '%s\n' up -d --no-deps --no-build --force-recreate
   read -r -a svcs <<<"$services"
   for service in "${svcs[@]}"; do
     printf '%s\n' "$service"
