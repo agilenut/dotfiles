@@ -322,7 +322,7 @@ stays visible.
 
 This step is the single owner of issue closeout. It runs from `/pr`'s
 MERGED_DONE state for each issue the PR references. Any other route (a
-request, `/board review`) names `/pr <pr>` as the next step.
+request, `/board review`) names `/pr <pr>` and its repo as the next step.
 
 1. Read the PR's `## Acceptance criteria status` table
    (`gh pr view <pr> --json body`). Check off only the ACs it marks "met
@@ -417,7 +417,7 @@ names an AC change is the user's OK for that change.
 | Stale In Progress (no issue update or linked PR activity for the stale period; `gh issue view <N> --json updatedAt`) | "#51 has had no activity in 9 days: resume, back to Up Next, or close out?"                                      |
 | Last-column checks                                                                                                   | "#47: PRs merged, ACs checked; run `/pr 112` in the app repo to finish it" / "#47 AC 3 unmet, nothing covers it" |
 | Moved or merged with ACs unchecked                                                                                   | "#50 is in Done with AC 2 unchecked; merged #112 meets it (test `upload_limits`): check it off?"                 |
-| Merged PR, issue never closed out                                                                                    | "PR #118 merged 3 days ago; #50 is still In Progress with no closing comment"                                    |
+| Merged PR, issue never closed out                                                                                    | "PR #118 merged 3 days ago; #50 is still In Progress with no closing comment: run `/pr 118` in the app repo"     |
 | AC problems                                                                                                          | "#60 has plain-bullet ACs" / "#60 AC 2 waits on prod metrics; split it?"                                         |
 | Column vs issue state                                                                                                | "#33 is closed but sits in Up Next"                                                                              |
 | PRs as board items                                                                                                   | "PR #90 has its own board item; it already shows on #88's: remove it?"                                           |
