@@ -321,10 +321,8 @@ stays visible.
 ### Close out after a PR merges
 
 This step is the single owner of issue closeout. It runs from `/pr`'s
-MERGED_DONE state, in the same session as the merge, for each issue the PR
-references. Any other route (a request, `/board review`, a new session)
-runs `/pr <pr>` instead; it waits for post-merge CI and test items, then
-runs this step.
+MERGED_DONE state for each issue the PR references. Any other route (a
+request, `/board review`) names `/pr <pr>` as the next step.
 
 1. Read the PR's `## Acceptance criteria status` table
    (`gh pr view <pr> --json body`). Check off only the ACs it marks "met
@@ -374,9 +372,7 @@ treat a `done`, `abandoned` or `parked` plan as the issue's current plan.
 ### Move to the last allowed column
 
 Check each issue on its own against the global last-column rule
-(CLAUDE.md `### Board`; the PR lookups are in Step 2). Main CI counts as
-green only when `/pr` on the last PR has reached MERGED_DONE; if it hasn't,
-run `/pr <pr>` first. One that passes:
+(CLAUDE.md `### Board`; the PR lookups are in Step 2). One that passes:
 
 1. Set Status to the last allowed column and put the board item at the top.
 2. Last allowed column is Done and "Auto-close issue" is disabled → close
@@ -415,24 +411,24 @@ numbered proposals; change nothing until the user picks numbers, then
 apply the picked ones together. Picking a proposal that
 names an AC change is the user's OK for that change.
 
-| Check                                                                                                                | Example proposal                                                                                      |
-| -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| Order                                                                                                                | "Move #42 above #38 in Up Next; #38 depends on it"                                                    |
-| Stale In Progress (no issue update or linked PR activity for the stale period; `gh issue view <N> --json updatedAt`) | "#51 has had no activity in 9 days: resume, back to Up Next, or close out?"                           |
-| Last-column checks                                                                                                   | "#47 passes all three checks; move to Done" / "#47 AC 3 unmet, nothing covers it"                     |
-| Moved or merged with ACs unchecked                                                                                   | "#50 is in Done with AC 2 unchecked; merged #112 meets it (test `upload_limits`): check it off?"      |
-| Merged PR, issue never closed out                                                                                    | "PR #118 merged 3 days ago; #50 is still In Progress with no closing comment"                         |
-| AC problems                                                                                                          | "#60 has plain-bullet ACs" / "#60 AC 2 waits on prod metrics; split it?"                              |
-| Column vs issue state                                                                                                | "#33 is closed but sits in Up Next"                                                                   |
-| PRs as board items                                                                                                   | "PR #90 has its own board item; it already shows on #88's: remove it?"                                |
-| Parent ready to close                                                                                                | "All 5 sub-issues of #680 are closed; its own ACs are met: close it out?"                             |
-| Missing from the board                                                                                               | "#71 is open but not on the board"                                                                    |
-| Missing links                                                                                                        | "#78 split from #70, but #70 doesn't mention it"                                                      |
-| Duplicates                                                                                                           | "#80 and #66 describe the same change"                                                                |
-| Blocked too long (age from the date of the blocked comment)                                                          | "#58 has been blocked 10 days on vendor support: follow up?"                                          |
-| Blocked with no reason, or blocker resolved (`gh issue view <N> --json blockedBy`)                                   | "#59 is labeled blocked with no comment saying why" / "#61 is blocked by #57, which closed: unblock?" |
-| Unassigned In Progress                                                                                               | "#55 is In Progress with no assignee"                                                                 |
-| Solved elsewhere                                                                                                     | "#81's main problem was fixed under #84"                                                              |
+| Check                                                                                                                | Example proposal                                                                                                 |
+| -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Order                                                                                                                | "Move #42 above #38 in Up Next; #38 depends on it"                                                               |
+| Stale In Progress (no issue update or linked PR activity for the stale period; `gh issue view <N> --json updatedAt`) | "#51 has had no activity in 9 days: resume, back to Up Next, or close out?"                                      |
+| Last-column checks                                                                                                   | "#47: PRs merged, ACs checked; run `/pr 112` in the app repo to finish it" / "#47 AC 3 unmet, nothing covers it" |
+| Moved or merged with ACs unchecked                                                                                   | "#50 is in Done with AC 2 unchecked; merged #112 meets it (test `upload_limits`): check it off?"                 |
+| Merged PR, issue never closed out                                                                                    | "PR #118 merged 3 days ago; #50 is still In Progress with no closing comment"                                    |
+| AC problems                                                                                                          | "#60 has plain-bullet ACs" / "#60 AC 2 waits on prod metrics; split it?"                                         |
+| Column vs issue state                                                                                                | "#33 is closed but sits in Up Next"                                                                              |
+| PRs as board items                                                                                                   | "PR #90 has its own board item; it already shows on #88's: remove it?"                                           |
+| Parent ready to close                                                                                                | "All 5 sub-issues of #680 are closed; its own ACs are met: close it out?"                                        |
+| Missing from the board                                                                                               | "#71 is open but not on the board"                                                                               |
+| Missing links                                                                                                        | "#78 split from #70, but #70 doesn't mention it"                                                                 |
+| Duplicates                                                                                                           | "#80 and #66 describe the same change"                                                                           |
+| Blocked too long (age from the date of the blocked comment)                                                          | "#58 has been blocked 10 days on vendor support: follow up?"                                                     |
+| Blocked with no reason, or blocker resolved (`gh issue view <N> --json blockedBy`)                                   | "#59 is labeled blocked with no comment saying why" / "#61 is blocked by #57, which closed: unblock?"            |
+| Unassigned In Progress                                                                                               | "#55 is In Progress with no assignee"                                                                            |
+| Solved elsewhere                                                                                                     | "#81's main problem was fixed under #84"                                                                         |
 
 ### Pick the next ticket (`/board next`)
 
