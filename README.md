@@ -1,7 +1,5 @@
 # dotfiles
 
-![Tests](https://github.com/agilenut/dotfiles/actions/workflows/test.yml/badge.svg)
-
 Cross-platform dotfiles managed with [chezmoi](https://www.chezmoi.io/).
 
 ## Quick Start
@@ -178,7 +176,8 @@ dotfiles-test
 
 ### CI
 
-Tests run automatically on push/PR via GitHub Actions. See the badge above.
+Tests run on each pull request via GitHub Actions. To test a branch without a
+pull request, start the "Test Dotfiles" workflow by hand from the Actions tab.
 
 ## Development
 
