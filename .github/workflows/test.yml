@@ -1,8 +1,6 @@
 name: Test Dotfiles
 
 on:
-  push:
-    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch: # Manual trigger for feature branches
@@ -29,10 +27,10 @@ jobs:
       - name: Run pre-commit on all files
         run: pre-commit run --all-files --show-diff-on-failure
 
-  # Pull requests only. A squash merge copies trailers out of the branch commits
-  # onto main, and a commit message cannot be edited once it is there - so this
-  # has to fail while a rebase is still the fix. Failing on push to main would
-  # report something nobody can act on without rewriting history.
+  # Pull requests only: it reads the pull request's base and head commits, which
+  # a manual run doesn't have. A squash merge copies trailers out of the branch
+  # commits onto main, where a commit message cannot be edited, so this has to
+  # fail while a rebase is still the fix.
   commit-messages:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
