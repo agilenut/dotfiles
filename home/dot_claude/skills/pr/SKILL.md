@@ -13,24 +13,25 @@ _Detect current PR state and act on it._
 
 _Inspect git and PR data; classify into a state from the table._
 
-1. If PR number provided as argument, use that. Otherwise:
+1. If a PR number was given as an argument, use it and skip step 2.
 2. Run `git status`, `git branch --show-current`
-3. Run `gh pr view --json number,state,title,body,baseRefName,mergedAt,mergeCommit 2>&1`
+3. Run `gh pr view [<number>] --json number,state,title,body,baseRefName,mergedAt,mergeCommit 2>&1`,
+   with the PR number when one was given
 4. Open PR → read CI with `gh pr checks <number>`. A merged PR always
    starts at MERGED_CI_RUNNING, and only that state's steps move it on.
 
-| State              | Condition                                                                   |
-| ------------------ | --------------------------------------------------------------------------- |
-| DIRTY              | Uncommitted changes exist                                                   |
-| NO_PR              | Clean, on feature branch, no open PR                                        |
-| CI_RUNNING         | PR open, checks still running                                               |
-| CI_FAILED          | PR open, checks failed                                                      |
-| CI_PASSED          | PR open, all checks passed, no `### Pre-merge` section or all items checked |
-| PRE_MERGE_TESTING  | PR open, all checks passed, unchecked `### Pre-merge` items exist           |
-| MERGED_CI_RUNNING  | PR merged, post-merge checks still running                                  |
-| MERGED_CI_FAILED   | PR merged, post-merge checks failed                                         |
-| POST_MERGE_TESTING | PR merged, CI passed, unchecked `### Post-merge` items exist                |
-| MERGED_DONE        | PR merged, CI passed, no `### Post-merge` section or all items checked      |
+| State              | Condition                                                                                  |
+| ------------------ | ------------------------------------------------------------------------------------------ |
+| DIRTY              | Uncommitted changes exist                                                                  |
+| NO_PR              | Clean, on feature branch, no open PR                                                       |
+| CI_RUNNING         | PR open, checks still running                                                              |
+| CI_FAILED          | PR open, checks failed                                                                     |
+| CI_PASSED          | PR open, all checks passed, no `### Pre-merge` section or all items checked                |
+| PRE_MERGE_TESTING  | PR open, all checks passed, unchecked `### Pre-merge` items exist                          |
+| MERGED_CI_RUNNING  | PR merged, post-merge checks still running                                                 |
+| MERGED_CI_FAILED   | PR merged, post-merge checks failed                                                        |
+| POST_MERGE_TESTING | PR merged, MERGED_CI_RUNNING moved it on, unchecked `### Post-merge` items exist           |
+| MERGED_DONE        | PR merged, MERGED_CI_RUNNING moved it on, no `### Post-merge` section or all items checked |
 
 To distinguish CI_PASSED vs PRE_MERGE_TESTING and POST_MERGE_TESTING vs
 MERGED_DONE: read the PR body and check for unchecked items (`- [ ]`) in the
@@ -263,14 +264,29 @@ any line matches PATTERN, instead of succeeding when some line doesn't.
    for _ in $(seq 12); do n=$(gh run list --commit <sha> --limit 200 | cut -f6 | grep -cvx dynamic); [ "$n" != 0 ] && break; sleep 10; done
    ```
 
-   Then repeat step 1. Still none → transition to POST_MERGE_TESTING or
-   MERGED_DONE only if no run was meant to start on this merge commit:
-   for example, no workflow file triggers on pushes to `baseRefName`
-   (count a disabled workflow as one that triggers), or the commit message
-   has a skip-CI marker such as `[skip ci]`. A run GitHub never created
-   looks the same as no CI, so if a run was meant to start, or you can't
-   tell, ask the user rather than move on. Say in the report why no run
-   started.
+   Then repeat step 1. Still none → decide whether a run was meant to
+   start. A run GitHub never created looks the same as no CI, so:
+
+   - No run was meant to start → move on. For example, no workflow in
+     `.github/workflows/` at the merge commit has a `push` trigger that
+     matches a push of that commit to `baseRefName` (check branch, tag,
+     and path filters), or the commit message has a skip-CI marker such
+     as `[skip ci]`.
+   - A run was meant to start, or you can't tell → ask the user. Move on
+     if they say to; otherwise end the turn, telling the user to run `/pr`
+     again once a run exists or they're ready to move on. Count a disabled
+     workflow whose triggers match as meant to start: someone turned its
+     CI off, and the user should know.
+
+   To move on:
+
+   1. Unless the PR already has one, announce, then comment
+      `No post-merge CI ran: <reason>.` on the PR, so a reader later sees
+      why: for example "no workflow runs on a push to main", or "`ci.yml`
+      runs on a push to main but no run started; the user said to move
+      on".
+   2. Transition to POST_MERGE_TESTING or MERGED_DONE, and give the reason
+      in the report.
 
 3. **Wait in the background; don't poll with repeated tool calls.** Any run
    not `completed` → run this with `run_in_background: true`; it waits up
@@ -351,7 +367,9 @@ MERGED_DONE can be re-entered (`/pr` run again on a merged PR); skip any
 step whose comment already exists.
 
 1. Comment on PR: "All checks passed post-merge, all test plan items
-   verified." Skip if that comment is already on the PR.
+   verified." If MERGED_CI_RUNNING moved on with no runs, comment "All test
+   plan items verified." instead; the `No post-merge CI ran:` comment
+   already says why. Skip if either comment is already on the PR.
 2. For each issue the PR references ("Closes", "Fixes", or "Resolves #N",
    or "Part of #N"), run the `board` skill's "Close out after a PR
    merges", in this session. On re-entry it skips the parts already done
