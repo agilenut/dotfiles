@@ -851,7 +851,7 @@ issues, when to move board items._
   existing board items only when I ask. In Review and Done are most
   recent first, so a board item you move there goes to the top.
 
-- **After each PR merges, keep running `/pr` on it in the same session.**
+- **After each PR merges, let `/pr` continue on it in the same session.**
   It waits out post-merge CI and test items, then closes out the PR's
   issues; if post-merge CI fails, it logs the failure on the PR and issue.
 - **Move a board item to your last allowed column only when all three
@@ -861,7 +861,7 @@ issues, when to move board items._
     merged (or closed, with the reason noted on the issue). If any merged,
     only `/pr`'s MERGED_DONE on the last to merge moves the board item,
     since `/pr` waits out post-merge CI and test items; any other route
-    names that `/pr` and its repo as the next step.
+    names `/pr <that PR>` and its repo as the next step.
   - every AC is checked off
   - the issue has a comment naming the PRs that shipped it and any AC
     that changed
