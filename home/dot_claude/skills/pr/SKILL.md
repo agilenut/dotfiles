@@ -257,26 +257,26 @@ any line matches PATTERN, instead of succeeding when some line doesn't.
    gh run list --commit <sha> --limit 200 --json databaseId,workflowName,event,status,conclusion,createdAt --jq '[.[] | select(.event != "dynamic")]'
    ```
 
-2. No runs, and the PR already has a `No post-merge CI ran:` comment →
-   this was settled on an earlier run; go to "To move on" below.
+2. No runs → if the PR has a `No post-merge CI ran:` comment
+   (`gh pr view <number> --json comments --jq '.comments[].body'`), an
+   earlier `/pr` already settled this: move on. Otherwise decide whether a
+   run was meant to start.
 
-   No runs otherwise → decide whether a run was meant to start. Decide
-   from the merge commit, not the working tree, which after a merge is
-   often the feature branch or a stale base. After `git fetch origin`,
+   Decide from the merge commit, not the working tree, which after a merge
+   is often the feature branch or a stale base. After `git fetch origin`,
    list its workflows with `git ls-tree --name-only <sha> .github/workflows/`
    and read each with `git show <sha>:<path>`; take its message from
    `git show -s --format=%B <sha>`, and the changed files from
-   `gh pr diff <number> --name-only`, which covers every merge method (a
-   rebase merge's `<sha>` holds only the PR's last commit).
+   `gh pr diff <number> --name-only`, which lists every file the PR
+   changed whatever the merge method (after a rebase merge, `<sha>` holds
+   only the PR's last commit).
 
    No run was meant to start when, for example, no workflow has a `push`
    trigger that matches a push of that commit to `baseRefName` (check
    branch, tag, and path filters), or the commit message has a skip-CI
-   marker such as `[skip ci]`. Count a disabled workflow whose triggers
-   match as meant to start: someone turned its CI off, and the user should
-   know. A wrong "no run" call leaves a real CI or deploy run unwatched and
-   posts a false comment, so a trigger or filter you can't fully evaluate
-   means you can't tell.
+   marker such as `[skip ci]`. Wrongly deciding that no run was meant to
+   start leaves a real CI or deploy run unwatched, so a trigger or filter
+   you can't fully evaluate means you can't tell.
 
    - No run was meant to start → move on without waiting.
    - A run was meant to start, or you can't tell → GitHub can take a
@@ -287,20 +287,16 @@ any line matches PATTERN, instead of succeeding when some line doesn't.
      for _ in $(seq 12); do n=$(gh run list --commit <sha> --limit 200 | cut -f6 | grep -cvx dynamic); [ "$n" != 0 ] && break; sleep 10; done
      ```
 
-     Then repeat step 1. Still none → ask the user: a workflow should
-     have run, or you couldn't tell, and GitHub created no run. Move on if
-     they say to; otherwise end the turn, telling the user to run `/pr`
-     again once a run exists or they're ready to move on.
+     Then repeat step 1. Still none → tell the user GitHub created no run
+     and which workflow should have run (or what you couldn't evaluate),
+     and ask whether to move on. If they say yes, announce, then comment
+     `No post-merge CI ran: <reason>; the user said to move on.` on the
+     PR, so a later `/pr` doesn't ask again, then move on. If they say no,
+     end the turn, telling the user to run `/pr` again once a run exists
+     or they're ready to move on.
 
-   To move on:
-
-   1. Unless the PR already has one, announce, then comment
-      `No post-merge CI ran: <reason>.` on the PR, so a reader later sees
-      why: for example "no workflow runs on a push to main", or "`ci.yml`
-      runs on a push to main but no run started; the user said to move
-      on".
-   2. Transition to POST_MERGE_TESTING or MERGED_DONE, and give the reason
-      in the report.
+   To move on, transition to POST_MERGE_TESTING or MERGED_DONE, and give
+   the reason in the report.
 
 3. **Wait in the background; don't poll with repeated tool calls.** Any run
    not `completed` → run this with `run_in_background: true`; it waits up
@@ -381,9 +377,8 @@ MERGED_DONE can be re-entered (`/pr` run again on a merged PR); skip any
 step whose comment already exists.
 
 1. Comment on PR: "All checks passed post-merge, all test plan items
-   verified." If MERGED_CI_RUNNING moved on with no runs, comment "All test
-   plan items verified." instead; the `No post-merge CI ran:` comment
-   already says why. Skip if either comment is already on the PR.
+   verified.", or "All test plan items verified." when MERGED_CI_RUNNING
+   moved on with no runs. Skip if the PR already has either comment.
 2. For each issue the PR references ("Closes", "Fixes", or "Resolves #N",
    or "Part of #N"), run the `board` skill's "Close out after a PR
    merges", in this session. On re-entry it skips the parts already done
