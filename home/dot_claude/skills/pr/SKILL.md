@@ -264,8 +264,9 @@ any line matches PATTERN, instead of succeeding when some line doesn't.
 
    Decide from the merge commit, not the working tree, which after a merge
    is often the feature branch or a stale base. After `git fetch origin`,
-   list its workflows with `git ls-tree --name-only <sha> .github/workflows/`
-   and read each with `git show <sha>:<path>`; take its message from
+   list the merge commit's workflows with
+   `git ls-tree --name-only <sha> .github/workflows/` and read each with
+   `git show <sha>:<path>`; take the commit message from
    `git show -s --format=%B <sha>`, and the changed files from
    `gh pr diff <number> --name-only`, which lists every file the PR
    changed whatever the merge method (after a rebase merge, `<sha>` holds
