@@ -454,8 +454,12 @@ test_topgrade_config() {
   # Check behavior, not syntax: topgrade treats invalid TOML or an unknown key
   # as no config at all, which would bring back `chezmoi update` and pulls of
   # every local image tag.
-  local dry
-  dry="$(topgrade --dry-run --no-self-update --notify-end never --config "$config" 2>&1 </dev/null || true)"
+  local dry rc=0
+  dry="$(topgrade --dry-run --notify-end never --config "$config" 2>&1 </dev/null)" || rc=$?
+  if ((rc != 0)); then
+    fail "topgrade dry run exited $rc: $(head -n 1 <<<"$dry")"
+    return
+  fi
   if grep -qE 'chezmoi update|docker pull|pnpm update -g|gh skill update' <<<"$dry"; then
     fail "dry run would run a disabled step (config ignored?)"
   else
