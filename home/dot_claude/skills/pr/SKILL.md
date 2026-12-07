@@ -257,26 +257,40 @@ any line matches PATTERN, instead of succeeding when some line doesn't.
    gh run list --commit <sha> --limit 200 --json databaseId,workflowName,event,status,conclusion,createdAt --jq '[.[] | select(.event != "dynamic")]'
    ```
 
-2. No runs → run this with `run_in_background: true`; it waits up to 2
-   minutes for the first run to appear:
+2. No runs, and the PR already has a `No post-merge CI ran:` comment →
+   this was settled on an earlier run; go to "To move on" below.
 
-   ```bash
-   for _ in $(seq 12); do n=$(gh run list --commit <sha> --limit 200 | cut -f6 | grep -cvx dynamic); [ "$n" != 0 ] && break; sleep 10; done
-   ```
+   No runs otherwise → decide whether a run was meant to start. Decide
+   from the merge commit, not the working tree, which after a merge is
+   often the feature branch or a stale base. After `git fetch origin`,
+   list its workflows with `git ls-tree --name-only <sha> .github/workflows/`
+   and read each with `git show <sha>:<path>`; take its message from
+   `git show -s --format=%B <sha>`, and the changed files from
+   `gh pr diff <number> --name-only`, which covers every merge method (a
+   rebase merge's `<sha>` holds only the PR's last commit).
 
-   Then repeat step 1. Still none → decide whether a run was meant to
-   start. A run GitHub never created looks the same as no CI, so:
+   No run was meant to start when, for example, no workflow has a `push`
+   trigger that matches a push of that commit to `baseRefName` (check
+   branch, tag, and path filters), or the commit message has a skip-CI
+   marker such as `[skip ci]`. Count a disabled workflow whose triggers
+   match as meant to start: someone turned its CI off, and the user should
+   know. A wrong "no run" call leaves a real CI or deploy run unwatched and
+   posts a false comment, so a trigger or filter you can't fully evaluate
+   means you can't tell.
 
-   - No run was meant to start → move on. For example, no workflow in
-     `.github/workflows/` at the merge commit has a `push` trigger that
-     matches a push of that commit to `baseRefName` (check branch, tag,
-     and path filters), or the commit message has a skip-CI marker such
-     as `[skip ci]`.
-   - A run was meant to start, or you can't tell → ask the user. Move on
-     if they say to; otherwise end the turn, telling the user to run `/pr`
-     again once a run exists or they're ready to move on. Count a disabled
-     workflow whose triggers match as meant to start: someone turned its
-     CI off, and the user should know.
+   - No run was meant to start → move on without waiting.
+   - A run was meant to start, or you can't tell → GitHub can take a
+     minute to list a new run, so run this with `run_in_background: true`;
+     it waits up to 2 minutes for the first run to appear:
+
+     ```bash
+     for _ in $(seq 12); do n=$(gh run list --commit <sha> --limit 200 | cut -f6 | grep -cvx dynamic); [ "$n" != 0 ] && break; sleep 10; done
+     ```
+
+     Then repeat step 1. Still none → ask the user: a workflow should
+     have run, or you couldn't tell, and GitHub created no run. Move on if
+     they say to; otherwise end the turn, telling the user to run `/pr`
+     again once a run exists or they're ready to move on.
 
    To move on:
 
