@@ -31,7 +31,10 @@ _Work out whether chezmoi deploys the file and where its source is._
   (`chezmoi source-path <target folder>`). A new top-level folder follows
   chezmoi's naming (`dot_`, `executable_`, `private_`).
 - Source ends in `.tmpl`: edit the template, then check what it renders
-  with `chezmoi cat <target>`.
+  with `chezmoi cat <target>`. A script under `.chezmoiscripts/` deploys no
+  target, so render it with `chezmoi execute-template < <source>`. Both read
+  the main checkout without the `-S`/`-W` flags from Step 3, so pass them
+  when the work is in a worktree.
 - Source ends in `.age` (encrypted): you can't edit it. Ask the user to run
   `chezmoi edit <target>` (with the `-S`/`-W` flags from Step 3 when the
   work is in a worktree); don't decrypt it or re-add it yourself.
@@ -70,8 +73,13 @@ _Apply only the files you changed, after checking for changes you didn't
 make._
 
 From a worktree, add `-S <worktree>/home -W <worktree>` to `diff` and
-`apply`; without them chezmoi reads the main checkout. Ask the user before
-applying scripts, macOS defaults, or system-wide changes.
+`apply`; without them chezmoi reads the main checkout.
+
+Ask the user before applying scripts, macOS defaults, or system-wide changes.
+A `.chezmoidata.toml` edit to a list this machine renders changes what the
+package script renders to, so the next apply runs that script again. It walks
+every package in the lists, skipping what is already installed, so that apply
+prints a long log and takes far longer than a file apply. Say so when you ask.
 
 1. Check the main checkout with `git -C <repo> status`:
    - On main and clean: `git -C <repo> pull`, so merged work doesn't show
@@ -120,9 +128,13 @@ an apply isn't enough" table has the full list._
 - A deleted or renamed source file: the old target stays deployed. Add it
   to `home/.chezmoiremove`.
 - A new prompt in `.chezmoi.toml.tmpl`: the user runs `chezmoi init`.
-- A `run_once_` script runs again only when its contents change.
-  Re-running an unchanged one means clearing the state of all of them,
-  which re-runs package installs and macOS defaults; ask the user first.
+- A `run_once_` script runs again when its contents change; for a `.tmpl`
+  script, that means what it renders to for this machine. To re-run one whose
+  contents haven't changed, delete that script's state entry. Deleting the
+  whole bucket re-runs every `run_once_` and `run_onchange_` script, including
+  package installs and macOS defaults. Ask the user before either, covering
+  the apply that follows; the deployment doc's "When an apply isn't enough"
+  has both commands.
 
 ## Recover an edit made to a deployed copy
 

@@ -146,17 +146,25 @@ _Some changes need another step before they take effect._
 | Shell config                           | Open a new shell, or `exec zsh`                         |
 | Deleted or renamed source file         | List the old target in `home/.chezmoiremove`            |
 | New prompt in `.chezmoi.toml.tmpl`     | `chezmoi init`                                          |
-| Re-run an unchanged `run_once_` script | Clear its state (below)                                 |
+| Re-run an unchanged `run_once_` script | Delete its state entry, or the bucket (below)           |
 | tmux plugins on a new machine          | Start tmux and press `C-a I`                            |
 | External repos (antidote, tpm)         | `chezmoi apply --refresh-externals` to pull them now    |
 
-A `run_once_` script runs once per version of its contents, so editing it
-makes it run again on the next apply. Clearing the state re-runs every
-`run_once_` script, including package installs and macOS defaults:
+A `run_once_` script runs again on the next apply when its contents change, so
+editing it re-runs it. For a `.tmpl` script the contents are what it renders to
+for this machine, so adding a package to `.chezmoidata.toml` re-runs the
+package script, which skips what is already installed. Data this machine never
+renders (another platform's list, an inactive profile) changes nothing.
+
+To re-run a script whose contents haven't changed, delete that script's own
+state entry. Deleting the bucket re-runs every `run_once_` and `run_onchange_`
+script, including package installs and macOS defaults:
 
 ```bash
-chezmoi state dump | grep scriptState         # see what has run
-chezmoi state delete-bucket --bucket=scriptState
+# what has run: content hash, then the script it belongs to
+chezmoi state dump | jq -r '.scriptState | to_entries[] | [.key, .value.name] | @tsv'
+chezmoi state delete --bucket=scriptState --key=<hash>   # that one script
+chezmoi state delete-bucket --bucket=scriptState          # every run_once_ script
 ```
 
 ## Recovering an edit made to a deployed copy

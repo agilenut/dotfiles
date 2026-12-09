@@ -1,7 +1,8 @@
 #!/bin/bash
 # Install system packages
-# This script runs once per machine before dotfiles are applied
-# Package lists are defined in .chezmoidata.toml
+# This script runs before dotfiles are applied. Package lists are defined in
+# .chezmoidata.toml; editing a list this machine renders changes this script's
+# contents, so the next apply runs it again.
 
 set -euo pipefail
 
@@ -136,8 +137,8 @@ brew_cask_install "{{ .name }}" "{{ .app }}"
 {{ else if eq .chezmoi.os "linux" -}}
 # Linux - Detect package manager and install
 #
-# Per-package install (not batched) so a single missing package — e.g.
-# `age` on Ubuntu < 22.04 — warns and continues instead of aborting the
+# Per-package install (not batched) so a single missing package (for example
+# `age` on Ubuntu < 22.04) warns and continues instead of aborting the
 # whole bootstrap. Packages that don't exist in any version of a given
 # package manager are omitted from the list entirely (see chezmoidata.toml).
 
@@ -154,7 +155,7 @@ linux_install() {
   if "$@" &>/dev/null; then
     echo "  ✓ $pkg"
   else
-    echo "  ⚠ $pkg unavailable in $mgr — install upstream if needed"
+    echo "  ⚠ $pkg unavailable in $mgr - install upstream if needed"
   fi
 }
 

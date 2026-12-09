@@ -40,7 +40,7 @@
 [packages.linux.apt]
   # Note: eza not in standard apt repos; GCM installed separately
   # Note: mise not in standard apt repos; install via PPA (ppa:jdxcode/mise)
-  #       or upstream install script — see https://mise.jdx.dev/installing-mise.html
+  #       or upstream install script - see https://mise.jdx.dev/installing-mise.html
   # Note: age requires Debian 12+ / Ubuntu 22.04+ in main repos; older
   #       releases need the upstream binary from github.com/FiloSottile/age
   # Note: lazygit not in Debian 12 / Ubuntu 22.04|24.04 default repos (only
@@ -131,13 +131,24 @@
   name = "1password"
   app  = "1Password"
 
-# CLI cask — installs `op` to /opt/homebrew/bin/op. No .app bundle, so the
+# CLI cask - installs `op` to /opt/homebrew/bin/op. No .app bundle, so the
 # brew_cask_install .app-existence check intentionally falls through to the
 # `brew list --cask` check. README's Per-Machine Setup assumes `op` is present
 # (used by fetch-git-signing-key-personal and fetch-chezmoi-age-key).
 [[profiles.personal.apps.casks]]
   name = "1password-cli"
   app  = "1Password CLI"
+
+# Not the official cask: Homebrew disabled `alacritty` in September 2026
+# because the upstream .dmg is ad-hoc signed rather than notarized, and offers
+# no way to install a disabled cask. agilenut/homebrew-tap, which Homebrew
+# addresses as agilenut/tap, carries the same definition with `disable!`
+# removed. Keep the token qualified: a bare `alacritty` resolves to the
+# disabled official cask, and only the qualified form makes `brew install`
+# mark a third-party cask trusted.
+[[profiles.personal.apps.casks]]
+  name = "agilenut/tap/alacritty"
+  app  = "Alacritty"
 
 [[profiles.personal.apps.casks]]
   name = "alfred"
@@ -147,7 +158,7 @@
   name = "appcleaner"
   app  = "AppCleaner"
 
-# CLI cask — installs `claude` binary. No .app bundle, so test_casks_installed
+# CLI cask - installs `claude` binary. No .app bundle, so test_casks_installed
 # is bypassed; `claude` is checked in test_commands_installed instead.
 [[profiles.personal.apps.casks]]
   name = "claude-code"
@@ -160,6 +171,13 @@
 [[profiles.personal.apps.casks]]
   name = "google-chrome"
   app  = "Google Chrome"
+
+# Homerow - keyboard-driven clicking + scroll (ergonomics). Configured in-app
+# (scroll ⇧⌘J, click ⌘⇧K), not via dotfiles. Scroll works anywhere incl.
+# terminals; clicking is GUI-only.
+[[profiles.personal.apps.casks]]
+  name = "homerow"
+  app  = "Homerow"
 
 [[profiles.personal.apps.casks]]
   name = "logi-options-plus"
@@ -174,13 +192,6 @@
 [[profiles.personal.apps.casks]]
   name = "rectangle-pro"
   app  = "Rectangle Pro"
-
-# Homerow — keyboard-driven clicking + scroll (ergonomics). Configured in-app
-# (scroll ⇧⌘J, click ⌘⇧K), not via dotfiles. Scroll works anywhere incl.
-# terminals; clicking is GUI-only.
-[[profiles.personal.apps.casks]]
-  name = "homerow"
-  app  = "Homerow"
 
 [[profiles.personal.apps.casks]]
   name = "visual-studio-code"

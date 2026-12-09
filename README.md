@@ -20,18 +20,21 @@ On first run, you'll be prompted to select a profile:
 
 ## Per-Machine Setup
 
-Wire up git commit signing and chezmoi file encryption. Requires the
-1Password CLI: `brew install --cask 1password-cli`, then enable Settings →
-Developer → Integrate with 1Password CLI.
+Wire up git commit signing and chezmoi file encryption, and set up Alacritty,
+which needs a step before your first `chezmoi apply` on a machine that already
+has Homebrew's `alacritty` cask. The signing and encryption steps need the
+1Password CLI:
+`brew install --cask 1password-cli`, then enable Settings → Developer →
+Integrate with 1Password CLI.
 
-**First-ever machine** — generate the age key and back it up:
+**First-ever machine** - generate the age key and back it up:
 
 ```bash
 mkdir -p ~/.config/chezmoi && age-keygen -o ~/.config/chezmoi/key.txt && chmod 600 ~/.config/chezmoi/key.txt
 op document create ~/.config/chezmoi/key.txt --title "Chezmoi Age Key" --vault Private
 ```
 
-**New machine** — restore from that backup:
+**New machine** - restore from that backup:
 
 ```bash
 fetch-chezmoi-age-key
@@ -45,7 +48,7 @@ chezmoi apply
 fetch-git-signing-key-personal
 ```
 
-First-ever machine only — register the public key on GitHub once
+First-ever machine only - register the public key on GitHub once
 (Settings → SSH and GPG keys → **New signing key**, paste
 `~/.ssh/id_ed25519_git_signing_key_personal.pub`). Other machines reuse it.
 
@@ -55,6 +58,52 @@ Create `Git Signing Key (<identity>)` in the relevant 1P vault, copy
 `fetch-git-signing-key-personal` → `fetch-git-signing-key-<identity>`
 and edit VAULT/ITEM/DEST, then add `[includeIf "gitdir:~/repos/<identity>/"]`
 to git config pointing at a sibling identity-specific config file.
+
+### Alacritty
+
+Homebrew disabled the official `alacritty` cask because the upstream `.dmg` is
+ad-hoc signed rather than notarized, so these dotfiles install it from
+[agilenut/homebrew-tap](https://github.com/agilenut/homebrew-tap) instead. That
+tap is personally maintained, with no required pull-request review, and brew
+runs its cask code as your user.
+
+Before your first `chezmoi apply` on a machine that already has the official
+cask, quit Alacritty and run `brew uninstall --cask alacritty` from another
+terminal. The package install skips a cask already installed as
+`Alacritty.app`, so it would otherwise report success without installing from
+the tap. If an apply already ran and you want the tap's build, that same
+uninstall followed by `brew install --cask agilenut/tap/alacritty` switches the
+install over; replacing the app bundle can drop Alacritty's entries in Privacy
+& Security (Accessibility, Full Disk Access), so re-check those if you had
+granted any.
+
+macOS blocks the first launch of an app it cannot verify. Launch Alacritty,
+then approve it in System Settings → Privacy & Security. Expect that prompt
+again after each upgrade: the signature covers one exact build, so approving
+one version says nothing about the next. Approve a later prompt only when it
+follows an upgrade you expected. The prompt is not a check on the tap: that
+code runs on any command that reads the cask file, including the daily update
+job, not only at install.
+
+To install without Alacritty, run the init and the apply as separate commands.
+The Quick Start one-liner applies as it clones, so it leaves no chance to edit
+anything first.
+
+1. From your home directory, run
+   `sh -c "$(curl -fsLS get.chezmoi.io)" -- init agilenut`. It clones the repo
+   to `~/.local/share/chezmoi` and leaves chezmoi at `~/bin/chezmoi`.
+2. Remove the `agilenut/tap/alacritty` entry from
+   `~/.local/share/chezmoi/home/.chezmoidata.toml` and the
+   `check_app "Alacritty"` line from
+   `~/.local/share/chezmoi/home/dot_local/lib/dotfiles-test/packages.sh`.
+3. Run `~/bin/chezmoi apply`.
+
+On a machine where an apply already installed Alacritty from the tap and you
+would rather not keep it, back out with
+`brew uninstall --cask agilenut/tap/alacritty` and `brew untap agilenut/tap`,
+then make those same two edits so a later apply doesn't reinstall it. If the
+official cask is what you have, `brew uninstall --cask alacritty` is the form
+that matches.
 
 ## Profiles
 
@@ -90,7 +139,11 @@ Then set `profile = "work"` in `~/.config/chezmoi/chezmoi.toml`.
 
 - **zsh** with [antidote](https://github.com/mattmc3/antidote) plugin manager
 - **oh-my-posh** prompt with custom theme
-- **Alacritty** terminal (macOS)
+- **Alacritty** terminal (macOS), installed from
+  [agilenut/homebrew-tap](https://github.com/agilenut/homebrew-tap) instead of
+  Homebrew's official cask. [Alacritty](#alacritty) under Per-Machine Setup has
+  the reason, what trusting that tap means, and how to install these dotfiles
+  without Alacritty.
 - Plugins: fzf-tab, fast-syntax-highlighting, zsh-autosuggestions
 
 ### Core Tools (all profiles)
