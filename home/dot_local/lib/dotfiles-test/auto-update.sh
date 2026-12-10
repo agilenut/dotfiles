@@ -477,9 +477,8 @@ test_topgrade_config() {
   else
     fail "dry run is missing the uv step (CLI tools won't upgrade)"
   fi
-  # Homebrew installs mise and uv, so brew formulae upgrade before the mise
-  # and uv steps, and a fix in a new version applies in the same run. Casks
-  # need sudo, so they stay near the end, after mise.
+  # The order `first` sets in topgrade.toml: brew formulae before the mise
+  # and uv steps, and casks still after mise.
   local formula_line mise_line uv_line cask_line
   formula_line="$(grep -n -m 1 'brew upgrade --formula' <<<"$dry" | cut -d: -f1)"
   mise_line="$(grep -n -m 1 'mise upgrade' <<<"$dry" | cut -d: -f1)"
