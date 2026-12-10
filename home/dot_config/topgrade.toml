@@ -23,6 +23,14 @@
   #   self_update - the brew_formula step upgrades topgrade
   disable = [ "chezmoi", "containers", "github_cli_skills", "pnpm", "self_update" ]
 
+  # Upgrade Homebrew formulae before the steps of the tools they install (mise,
+  # uv, gh), so a fix in a new version applies in the same run. brew clears
+  # cached sudo credentials when it starts, which is why topgrade runs it last
+  # by default. Running it first clears a password cached in the shell before
+  # the run, so a later sudo step asks once. Casks, which need sudo, stay at
+  # the end.
+  first = [ "brew_formula" ]
+
   # Run custom commands after the package managers, so drift reflects any
   # config a tool rewrote during its upgrade.
   last = [ "custom_commands" ]

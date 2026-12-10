@@ -477,6 +477,18 @@ test_topgrade_config() {
   else
     fail "dry run is missing the uv step (CLI tools won't upgrade)"
   fi
+  # Brew formulae upgrade before mise's own step, so a fix in a new mise
+  # applies in the same run; casks still run near the end.
+  local formula_line mise_line cask_line
+  formula_line="$(grep -n -m 1 'brew upgrade --formula' <<<"$dry" | cut -d: -f1)"
+  mise_line="$(grep -n -m 1 'mise upgrade' <<<"$dry" | cut -d: -f1)"
+  cask_line="$(grep -n -m 1 'brew upgrade --cask' <<<"$dry" | cut -d: -f1)"
+  if [[ -n "$formula_line" && -n "$mise_line" && -n "$cask_line" ]] \
+    && ((formula_line < mise_line && mise_line < cask_line)); then
+    pass "dry run upgrades brew formulae before mise, and casks after"
+  else
+    fail "dry run step order is wrong (formula line ${formula_line:-none}, mise ${mise_line:-none}, cask ${cask_line:-none})"
+  fi
 }
 
 # CLI tools install with `uv tool install`, which topgrade's uv step
