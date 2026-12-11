@@ -4,14 +4,11 @@ Cross-platform dotfiles managed with [chezmoi](https://www.chezmoi.io/), followi
 
 ## Architecture
 
-### How Chezmoi Works
+### Source and target
 
-Source files in `home/` are transformed and installed to target locations:
-
-- `dot_` prefix → `.` (hidden file)
-- `executable_` prefix → chmod +x
-- `.tmpl` suffix → Go template processing (stripped from target)
-- `run_once_` scripts execute once per version of their contents
+Source files in `home/` are transformed and installed to target locations.
+[docs/deployment.md](../docs/deployment.md#source-and-target) lists the
+source-name prefixes and suffixes, and what each one does.
 
 ### Key Directories
 
@@ -61,7 +58,7 @@ Profile data is defined in `home/.chezmoidata.toml`. The install script (`run_on
 
 Always edit in `home/`, never target files directly. The `dotfiles` skill
 has the deploy steps; [docs/deployment.md](../docs/deployment.md) explains
-source names and why each step exists.
+why each step exists.
 
 ### Testing Changes
 
@@ -194,8 +191,7 @@ re-chase a ruled-out cause (e.g. delta not syntax-highlighting PHP diffs).
 
 ## Gotchas
 
-- The `.tmpl` suffix is stripped from target filenames
-- A `run_once_` script runs again on the next apply when its contents change; for a `.tmpl` script, that means what it renders to for this machine, so editing the package lists re-runs the package script, which skips what is already installed. A rename alone doesn't re-run one
+- Editing a package list this machine renders makes the next apply re-run the package script; the `dotfiles` skill's Deploy step has what to tell the user, and [docs/deployment.md](../docs/deployment.md#when-an-apply-isnt-enough) has how `run_once_` state is keyed
 - macOS sandboxed apps (Safari) store prefs in `~/Library/Containers/` - requires Full Disk Access
 - Some dotfiles-test checks require sudo (firewall tests) or Full Disk Access (Safari)
 - `dotfiles-test` runs from installed location (`~/.local/bin`); to test source changes before `chezmoi apply`, run `./home/dot_local/bin/executable_dotfiles-test` or use VS Code's "Run Test Task"

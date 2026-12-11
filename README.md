@@ -77,6 +77,39 @@ install over; replacing the app bundle can drop Alacritty's entries in Privacy
 & Security (Accessibility, Full Disk Access), so re-check those if you had
 granted any.
 
+To see which build Homebrew installed, read its install receipt for the cask:
+
+```bash
+jq -r .source.tap "$(brew --prefix)/Caskroom/alacritty/.metadata/INSTALL_RECEIPT.json"
+```
+
+It prints the tap the install came from: `homebrew/cask` for the official build
+and `agilenut/tap` for the build from the tap. The receipt is plain JSON, so on
+a machine that hasn't applied yet and has no `jq`, `cat` the file and read the
+`source.tap` field.
+
+A `null`, or an error opening the file, means Homebrew left no receipt for this
+install: it sometimes installs a cask without writing one, and a bundle that
+never came from Homebrew has none either. Which of those you have is a
+read-only check - whether `"$(brew --prefix)/Caskroom/alacritty"` exists at all.
+If it does, Homebrew installed this build and that entry holds the `alacritty`
+token, so clearing it with `brew uninstall --cask alacritty` is what frees the
+token when you switch builds. If it doesn't, the bundle never came from
+Homebrew, and deleting it by hand is the only way.
+
+Note that the uninstall is one-way for the official build: Homebrew disabled
+that cask for failing the Gatekeeper check, so it refuses to install it again,
+and the tap's is then the only build it will install.
+
+`brew list --cask agilenut/tap/alacritty` is no help here either, because with
+no receipt it exits 0 without checking which cask installed the app. Nor is
+`brew info --cask`, in any state: it reports whatever cask file it can load,
+which says nothing about what is installed.
+
+The receipt says which cask installed the app, not whether the tap is on this
+machine. `brew tap` lists the taps that are, and `brew untap agilenut/tap`, in
+the back-out paragraph below, removes this one.
+
 macOS blocks the first launch of an app it cannot verify. Launch Alacritty,
 then approve it in System Settings → Privacy & Security. Expect that prompt
 again after each upgrade: the signature covers one exact build, so approving

@@ -13,17 +13,18 @@ deploys to `~/.zshenv` and `home/dot_claude/CLAUDE.md` to
 `~/.claude/CLAUDE.md`. The deployed file is a copy. Editing it changes
 nothing in the repo, and the next apply overwrites the edit or stops on it.
 
-Source names carry the target's attributes:
+Source names carry what chezmoi does with the file:
 
-| Source name     | Effect on the target                             |
-| --------------- | ------------------------------------------------ |
-| `dot_`          | Becomes `.` (hidden file)                        |
-| `executable_`   | chmod +x                                         |
-| `private_`      | chmod 600                                        |
-| `encrypted_`    | Stored encrypted with age (`.age` suffix)        |
-| `.tmpl` suffix  | Rendered as a Go template; the suffix is dropped |
-| `run_once_`     | Script runs once per version of its contents     |
-| `run_onchange_` | Script runs again when its content changes       |
+| Source name          | What it does                                                                      |
+| -------------------- | --------------------------------------------------------------------------------- |
+| `dot_`               | Becomes `.` (hidden file)                                                         |
+| `executable_`        | chmod +x                                                                          |
+| `private_`           | chmod 600                                                                         |
+| `encrypted_`         | Stored encrypted with age (`.age` suffix)                                         |
+| `.tmpl` suffix       | Rendered as a Go template; the suffix is dropped                                  |
+| `run_once_`          | Script runs once per version of its contents                                      |
+| `run_onchange_`      | Script runs again when its content changes                                        |
+| `before_` / `after_` | Ends a script prefix, as in `run_once_before_`: runs before or after files deploy |
 
 A few special files shape the deploy:
 
@@ -140,21 +141,22 @@ harder to see.
 
 _Some changes need another step before they take effect._
 
-| Change                                 | Also needed                                             |
-| -------------------------------------- | ------------------------------------------------------- |
-| Claude Code `settings.json` or a hook  | Start a new Claude session; a running one keeps its own |
-| Shell config                           | Open a new shell, or `exec zsh`                         |
-| Deleted or renamed source file         | List the old target in `home/.chezmoiremove`            |
-| New prompt in `.chezmoi.toml.tmpl`     | `chezmoi init`                                          |
-| Re-run an unchanged `run_once_` script | Delete its state entry, or the bucket (below)           |
-| tmux plugins on a new machine          | Start tmux and press `C-a I`                            |
-| External repos (antidote, tpm)         | `chezmoi apply --refresh-externals` to pull them now    |
+| Change                                 | Also needed                                                                                  |
+| -------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Claude Code `settings.json` or a hook  | Start a new Claude session; a running one keeps its own                                      |
+| Shell config                           | Open a new shell, or `exec zsh`                                                              |
+| Deleted or renamed source file         | List the old target in `home/.chezmoiremove`                                                 |
+| New prompt in `.chezmoi.toml.tmpl`     | `chezmoi init`                                                                               |
+| Re-run an unchanged `run_once_` script | Delete its state entry, or the bucket (below)                                                |
+| tmux plugins on a new machine          | Start tmux and press `C-a I`                                                                 |
+| External repos (antidote, tpm)         | `chezmoi apply --refresh-externals`; it names no target, so it runs every pending script too |
 
 A `run_once_` script runs again on the next apply when its contents change, so
-editing it re-runs it. For a `.tmpl` script the contents are what it renders to
-for this machine, so adding a package to `.chezmoidata.toml` re-runs the
-package script, which skips what is already installed. Data this machine never
-renders (another platform's list, an inactive profile) changes nothing.
+editing it re-runs it; renaming it without changing its contents doesn't. For a
+`.tmpl` script the contents are what it renders to for this machine, so adding a
+package to `.chezmoidata.toml` re-runs the package script, which skips what is
+already installed. Data this machine never renders (another platform's list, an
+inactive profile) changes nothing.
 
 To re-run a script whose contents haven't changed, delete that script's own
 state entry. Deleting the bucket re-runs every `run_once_` and `run_onchange_`
@@ -164,8 +166,16 @@ script, including package installs and macOS defaults:
 # what has run: content hash, then the script it belongs to
 chezmoi state dump | jq -r '.scriptState | to_entries[] | [.key, .value.name] | @tsv'
 chezmoi state delete --bucket=scriptState --key=<hash>   # that one script
-chezmoi state delete-bucket --bucket=scriptState          # every run_once_ script
+chezmoi state delete-bucket --bucket=scriptState          # all of them
 ```
+
+There is no target to name for a script, so use `chezmoi apply
+--include=scripts`, which runs scripts and deploys no files. It runs every
+script chezmoi considers pending, not only the one whose state you deleted, so
+list those first with `chezmoi status --include=scripts` and read what one will
+do with `chezmoi execute-template < home/.chezmoiscripts/<file>`. An apply with
+no named target runs pending scripts as well, which is why the externals row
+above carries the same warning.
 
 ## Recovering an edit made to a deployed copy
 
