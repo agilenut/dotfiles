@@ -178,6 +178,11 @@ dotfiles-test
 - **sudo** - Firewall and security tests (run interactively)
 - **Full Disk Access** - Safari preference tests (grant in System Settings > Privacy)
 
+**Repo scripts** in `tools/` aren't deployed, so dotfiles-test doesn't
+cover them. A pre-commit hook runs their
+[bats](https://github.com/bats-core/bats-core) tests; run it by hand with
+`pre-commit run bats --all-files`.
+
 ### CI
 
 Tests run on each pull request via GitHub Actions. To test a branch without a

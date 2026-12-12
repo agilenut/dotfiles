@@ -89,26 +89,10 @@ show_diff() {
 }
 is_404() { grep -q "HTTP 404" <<<"$1"; }
 
-# Sorts a ruleset's rules by type and its required checks by name, so the order
-# GitHub returns them in can't show as drift. Applied to both sides before they
-# are compared.
-readonly SORT_RULES='walk(
-  if type == "object" and has("rules") then .rules |= sort_by(.type)
-  elif type == "object" and has("required_status_checks") then .required_status_checks |= sort_by(.context)
-  else . end)'
-
-# Keeps only the fields of the live object that the declared payload names, so
-# fields GitHub adds don't count as drift. Arrays of the same length compare
-# element by element; any other shape compares whole.
-# shellcheck disable=SC2016 # jq variables, not shell ones
-readonly PICK='
-def pick($w):
-  if ($w | type) == "object" and type == "object" then
-    . as $l | reduce ($w | keys[]) as $k ({}; .[$k] = ($l[$k] | pick($w[$k])))
-  elif ($w | type) == "array" and type == "array" and length == ($w | length) then
-    . as $l | [range(length) as $i | $l[$i] | pick($w[$i])]
-  else . end;
-'"$SORT_RULES"' | pick($want)'
+# The folder holding setup-github-repo.jq, the jq filters --check uses to
+# compare the declared and live settings.
+JQ_LIB=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+readonly JQ_LIB
 
 # setting <label> <method> <path> <payload>
 # Applies the payload, or with --check compares it with the live object read
@@ -122,7 +106,7 @@ setting() {
     applied "$label"
     return
   fi
-  want=$(jq -S "$SORT_RULES" <<<"$want")
+  want=$(jq -S -L "$JQ_LIB" 'include "setup-github-repo"; sort_rules' <<<"$want")
   if ! live=$(gh api --method GET "repos/${REPO}${path:+/$path}" 2>&1); then
     # The selected-actions endpoint returns HTTP 409 while every action is
     # allowed, because the allowlist isn't in effect then.
@@ -132,7 +116,8 @@ setting() {
     fi
     error "Cannot read ${label}: ${live}"
   fi
-  live=$(jq -S --argjson want "$want" "$PICK" <<<"$live")
+  live=$(jq -S -L "$JQ_LIB" --argjson want "$want" \
+    'include "setup-github-repo"; live_view($want)' <<<"$live")
   if [[ "$live" == "$want" ]]; then
     ok "$label"
   else

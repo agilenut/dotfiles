@@ -45,7 +45,7 @@ repos:
             for f; do
               echo "Checking: $f"
               fn="$f"
-              if [[ ! "$f" =~ \.(sh|bash|zsh)$ ]]; then
+              if [[ ! "$f" =~ \.(sh|bash|zsh|bats)$ ]]; then
                 case "$(head -1 "$f")" in
                   "#!"*bash*) fn="${f}.bash" ;;
                   "#!"*zsh*)  fn="${f}.zsh" ;;
@@ -74,7 +74,7 @@ repos:
         # Match shell files by extension or executable_ prefix
         types: [text] # Accept any file type
         exclude_types: [] # Override upstream exclusion of zsh
-        files: (\.(sh|bash|zsh)$|\.(sh|bash|zsh)\.tmpl$|executable_|zshrc|zshenv|zprofile|zlogin|zlogout)
+        files: (\.(sh|bash|zsh|bats)$|\.(sh|bash|zsh)\.tmpl$|executable_|zshrc|zshenv|zprofile|zlogin|zlogout)
 
   # Shell linting (shellcheck) - for bash/sh files only
   # Shellcheck doesn't support zsh, so we exclude zsh-specific files
@@ -167,6 +167,19 @@ repos:
     rev: v8.21.2
     hooks:
       - id: gitleaks
+
+  # Tests for the repo's own scripts in tools/, which are never deployed, so
+  # dotfiles-test doesn't cover them. Runs on every commit that touches tools/,
+  # and in CI through the lint job's pre-commit run.
+  - repo: local
+    hooks:
+      - id: bats
+        name: tools/ script tests (bats)
+        entry: bats tools/tests
+        language: node
+        additional_dependencies: [bats@1.13.0]
+        files: ^tools/
+        pass_filenames: false
 
   # Commit message rules (commit-msg)
   - repo: local
