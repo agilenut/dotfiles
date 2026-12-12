@@ -92,7 +92,8 @@ Then set `profile = "work"` in `~/.config/chezmoi/chezmoi.toml`.
 - **oh-my-posh** prompt with custom theme
 - **Alacritty** terminal (macOS), from
   [agilenut/homebrew-tap](https://github.com/agilenut/homebrew-tap) because
-  Homebrew disabled the official cask
+  Homebrew disabled the official cask. macOS blocks the first launch of each
+  new build; approve it in System Settings → Privacy & Security
 - Plugins: fzf-tab, fast-syntax-highlighting, zsh-autosuggestions
 
 ### Core Tools (all profiles)
