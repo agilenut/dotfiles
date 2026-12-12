@@ -17,8 +17,9 @@ Without --check it sets every value without reading the current one, so
 re-running it puts back anything changed in the UI. Run --check first when a
 change in the UI might have been deliberate.
 
-Either mode exits 1 on DRIFT: a setting GitHub refused, or a ruleset other
-than 'main' (the script never deletes one).
+Without --check it also exits 1 when drift remains that it can't fix: GitHub
+refused secret scanning, or a ruleset other than 'main' exists (the script
+never deletes one). Any other refused setting stops the run with gh's error.
 
 It configures agilenut/dotfiles and stops with an error when run from any
 other checkout. One setting cannot be scripted and is printed as a reminder
@@ -57,9 +58,9 @@ error() {
   exit 1
 }
 
-# The repository this script is written for. The check contexts and action
-# patterns below name this repo's workflows, so running it elsewhere would
-# apply the wrong ones.
+# The repository this script is written for. The required check names and
+# action patterns below name this repo's workflows, so running it elsewhere
+# would apply the wrong ones.
 readonly EXPECTED_REPO="agilenut/dotfiles"
 
 # Status checks required on main. These are check-run names, which for Actions
@@ -164,7 +165,7 @@ configure_security() {
   echo "Security"
   local out
 
-  # Alerts first: security updates need them, and the endpoint accepts the
+  # Alerts first: security updates need them, and the security-updates endpoint accepts the
   # call either way, so the reverse order leaves updates off with no error.
   if [[ "$MODE" == apply ]]; then
     gh api --method PUT "repos/${REPO}/vulnerability-alerts" --silent

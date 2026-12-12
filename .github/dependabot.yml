@@ -8,7 +8,7 @@ updates:
     # Waits before proposing a new release: compromised or broken releases are
     # usually pulled within days, so someone else finds them first. Security
     # updates ignore cooldown, so a patched action still arrives the day its
-    # advisory lands.
+    # advisory is published.
     cooldown:
       default-days: 7
     groups:

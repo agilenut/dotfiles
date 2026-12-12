@@ -90,9 +90,8 @@ jobs:
       # Best effort. The runner image bundles Homebrew metadata from its weekly
       # build, and refreshing it avoids installing against stale formulae. It
       # also reaches every tap the image ships, including ones these dotfiles
-      # never use, so a single unreachable tap must not fail the job: a run has
-      # already been lost to a 75s connect timeout on aws/homebrew-tap. On
-      # failure the bundled metadata is used instead.
+      # never use, so a single unreachable tap must not fail the job (a tap has
+      # timed out after 75s). On failure the bundled metadata is used instead.
       - name: Refresh Homebrew metadata
         run: brew update || echo "brew update failed; continuing with bundled metadata"
 
