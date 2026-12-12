@@ -17,8 +17,8 @@ Without --check it sets every value without reading the current one, so
 re-running it puts back anything changed in the UI. Run --check first when a
 change in the UI might have been deliberate.
 
-Either mode reports a ruleset other than 'main' as DRIFT and exits 1, because
-the script never deletes one.
+Either mode exits 1 on DRIFT: a setting GitHub refused, or a ruleset other
+than 'main' (the script never deletes one).
 
 It configures agilenut/dotfiles and stops with an error when run from any
 other checkout. One setting cannot be scripted and is printed as a reminder
@@ -52,7 +52,6 @@ esac
 }
 
 # ── Helpers ──────────────────────────────────────────────────────────────
-warn() { printf '\033[0;33m[WARN]\033[0m  %s\n' "$1"; }
 error() {
   printf '\033[0;31m[ERROR]\033[0m %s\n' "$1" >&2
   exit 1
@@ -113,7 +112,7 @@ def pick($w):
 # setting <label> <method> <path> <payload>
 # Applies the payload, or with --check compares it with the live object read
 # from the same path. An empty path is the repository itself. Returns 1 when
-# applying fails, so a caller can warn instead of stopping.
+# applying fails, so a caller can report drift and carry on instead of stopping.
 setting() {
   local label="$1" method="$2" path="$3" want="$4" live
   if [[ "$MODE" == apply ]]; then
@@ -204,7 +203,7 @@ configure_security() {
         "secret_scanning": { "status": "enabled" },
         "secret_scanning_push_protection": { "status": "enabled" }
       }
-    }' || warn "Could not enable secret scanning; set it under Settings -> Advanced Security."
+    }' || drifted "secret scanning + push protection: GitHub refused them; turn both on under Settings -> Advanced Security"
   fi
 }
 
