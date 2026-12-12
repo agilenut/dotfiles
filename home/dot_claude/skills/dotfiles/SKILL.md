@@ -65,8 +65,8 @@ _The change is dotfiles work, not an edit in the current project._
   the Edit tool, not Bash: Claude Code prompts before an Edit under
   `~/.claude` or outside the project, which leaves the user the choice,
   and an auto-mode Bash write may not prompt at all. Then ask "Bring this
-  into the source now? y/n" (recommend y: the next apply reverts it), and
-  if yes, follow Recover, below.
+  into the source now? y/n" (recommend y: otherwise the next apply stops on
+  it), and if yes, follow Recover, below.
 
 ## Step 3: Deploy
 
@@ -96,8 +96,9 @@ apply. Say so when you ask.
 2. Run `chezmoi diff <target>` from the main checkout (no `-S`/`-W`). Skip
    this for a new target; there is nothing to compare. Any difference you
    didn't make is an edit to the deployed copy or another branch's change
-   that was applied before it merged, and applying would revert it. Stop,
-   say which you think it is, and offer:
+   that was applied before it merged. chezmoi asks about an edit it didn't
+   write and replaces its own earlier write without asking. Stop, say which
+   you think it is, and offer:
    - (a) bring it into the source first (Recover, below) - recommend for
      an edit to the deployed copy
    - (b) wait until the other branch merges - recommend for another
@@ -106,10 +107,10 @@ apply. Say so when you ask.
 3. From a worktree, run the same diff with `-S`/`-W` and check it shows
    only your change.
 4. Apply named targets only: `chezmoi apply -v <target>...`. A bare
-   `chezmoi apply` deploys everything that differs, and with no terminal it
-   stops at the first file that changed since chezmoi wrote it, applying
-   nothing. For a new file in a new folder, name the folder; chezmoi won't
-   create it from a file target.
+   `chezmoi apply` deploys everything that differs **and runs every pending
+   script**, and with no terminal it stops at the first file that changed
+   since chezmoi wrote it. For a new file in a new folder, name the folder;
+   chezmoi won't create it from a file target.
    - A script has no target, so `chezmoi apply --include=scripts` is what runs
      scripts without deploying files. It runs every script chezmoi considers
      pending, not only the one you meant, so list those with
@@ -146,9 +147,9 @@ _Some changes need another step before they take effect. The deployment doc's
   again, delete that script's own state entry; deleting the whole `scriptState`
   bucket instead makes every script whose state lives there pending, package
   installs and macOS defaults included. Ask the user before either, and tell
-  them the delete alone changes nothing: the scripts apply is what runs it, and
-  a named-target apply won't.
-  Use Step 3's `--include=scripts` apply, with everything that item asks for.
+  them the delete alone changes nothing: the `--include=scripts` apply is what
+  runs it, and a named-target apply won't. Run it as Step 3's item 4 describes,
+  with everything that item asks for.
   The deployment doc's "When an apply isn't enough" section has the hash lookup
   and both deletes.
 

@@ -54,17 +54,17 @@ _Change the source, check what an apply would do, then apply only that._
 3. `chezmoi apply -v <target>` deploys it.
 4. `chezmoi diff <target>` again; empty means the copy matches the source.
 
-Name the targets. A bare `chezmoi apply` deploys every difference, so it
-also reverts any edit made to a deployed copy and deploys anything else on
-the branch. When a target changed since chezmoi last wrote it, apply asks
-before overwriting. With no terminal (a Claude session, a script) it errors
-on that file and applies nothing, and its short output is easy to read as
-success.
+Name the targets. A bare `chezmoi apply` deploys every difference and runs
+every pending script, so it also deploys anything else on the branch. When a
+target changed since chezmoi last wrote it, apply asks before overwriting.
+With no terminal (a Claude session, a script) it errors on that file and
+stops, and its short output is easy to read as success.
 
 Read the diff before applying. A change you didn't make is an edit to the
 deployed copy or another branch's change that was applied before it
-merged. Applying reverts it, so recover it first (below) or wait for that
-branch to merge.
+merged. Applying asks about the first and replaces the second without asking,
+since chezmoi wrote that copy itself; recover an edit first (below), or wait
+for the other branch to merge.
 
 After a branch merges, apply the same targets again from the main
 checkout, so the deployed copy matches main.
@@ -107,7 +107,7 @@ would do._
 
 An `M` in the first column means the deployed copy was edited, or a tool
 rewrote it (Karabiner rewrites its config often). With `M` in both columns,
-an apply would overwrite that edit, so it stops on that file.
+an apply asks before overwriting that edit, and errors on it with no terminal.
 
 ## Files an app rewrites
 
@@ -147,15 +147,16 @@ _Some changes need another step before they take effect._
 | Shell config                           | Open a new shell, or `exec zsh`                                                              |
 | Deleted or renamed source file         | List the old target in `home/.chezmoiremove`                                                 |
 | New prompt in `.chezmoi.toml.tmpl`     | `chezmoi init`                                                                               |
-| Re-run an unchanged `run_once_` script | Delete its state entry, or the bucket (below)                                                |
+| Re-run an unchanged `run_once_` script | Delete its state entry, then apply with scripts included (below)                             |
 | tmux plugins on a new machine          | Start tmux and press `C-a I`                                                                 |
 | External repos (antidote, tpm)         | `chezmoi apply --refresh-externals`; it names no target, so it runs every pending script too |
 
-A `run_once_` script runs again on the next apply when its contents change, so
-editing it re-runs it; renaming it without changing its contents doesn't. For a
-`.tmpl` script the contents are what it renders to for this machine, so adding a
-package to `.chezmoidata.toml` re-runs the package script, which skips what is
-already installed. Data this machine never renders (another platform's list, an
+Changing a `run_once_` script's contents makes it pending again, so editing it
+re-runs it on the next apply that includes scripts; renaming it without
+changing its contents doesn't. For a `.tmpl` script the contents are what it
+renders to for this machine, so adding a package to `.chezmoidata.toml` makes
+the package script pending, and it skips what is already installed when it
+runs. Data this machine never renders (another platform's list, an
 inactive profile) changes nothing.
 
 To re-run a script whose contents haven't changed, delete that script's own

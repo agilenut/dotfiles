@@ -93,7 +93,8 @@ Then set `profile = "work"` in `~/.config/chezmoi/chezmoi.toml`.
 - **Alacritty** terminal (macOS), from
   [agilenut/homebrew-tap](https://github.com/agilenut/homebrew-tap) because
   Homebrew disabled the official cask. macOS blocks the first launch of each
-  new build; approve it in System Settings → Privacy & Security
+  new build; open it once, then approve it in System Settings → Privacy &
+  Security
 - Plugins: fzf-tab, fast-syntax-highlighting, zsh-autosuggestions
 
 ### Core Tools (all profiles)
