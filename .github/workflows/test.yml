@@ -13,7 +13,8 @@ permissions:
 
 # Each job's check name is required on main. Changing a job's key or
 # `name:`, or giving it a matrix, needs REQUIRED_CHECKS in
-# tools/setup-github-repo.sh updated in the same commit.
+# tools/setup-github-repo.sh updated in the same commit. A new job is
+# required only once it is listed there.
 jobs:
   lint:
     runs-on: ubuntu-latest
@@ -92,8 +93,8 @@ jobs:
       - name: Refresh Homebrew metadata
         run: brew update || echo "brew update failed; continuing with bundled metadata"
 
-      # Homebrew, the same source the core package list uses, instead of the
-      # unpinned get.chezmoi.io install script.
+      # Homebrew installs a checksummed bottle, as the core package list does,
+      # instead of piping the get.chezmoi.io script into sh.
       - name: Install chezmoi
         run: brew install chezmoi
 

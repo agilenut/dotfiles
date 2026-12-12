@@ -179,9 +179,9 @@ dotfiles-test
 - **Full Disk Access** - Safari preference tests (grant in System Settings > Privacy)
 
 **Repo scripts** in `tools/` aren't deployed, so dotfiles-test doesn't
-cover them. A pre-commit hook runs their
-[bats](https://github.com/bats-core/bats-core) tests; run it by hand with
-`pre-commit run bats --all-files`.
+cover them. A pre-commit hook runs the
+[bats](https://github.com/bats-core/bats-core) tests in `tools/tests/`; run
+it by hand with `pre-commit run bats --all-files`.
 
 ### CI
 

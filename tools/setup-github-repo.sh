@@ -150,8 +150,9 @@ configure_security() {
   echo "Security"
   local out
 
-  # Alerts first: security updates need them, and the security-updates endpoint accepts the
-  # call either way, so the reverse order leaves updates off with no error.
+  # Alerts first: security updates need them, and the security-updates
+  # endpoint accepts the call either way, so the reverse order leaves
+  # updates off with no error.
   if [[ "$MODE" == apply ]]; then
     gh api --method PUT "repos/${REPO}/vulnerability-alerts" --silent
     applied "Dependabot alerts"
