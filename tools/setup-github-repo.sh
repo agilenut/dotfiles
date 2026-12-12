@@ -306,29 +306,41 @@ configure_ruleset() {
     ]
   }')
 
-  ruleset "main" "$payload"
+  # One "<id> <name>" line per ruleset. includes_parents=false: by default
+  # the response also lists rulesets inherited from the account, so an
+  # account ruleset named "main" could match, and the script would PUT
+  # its id under this repo's path.
+  local rulesets
+  rulesets=$(gh api --method GET --paginate "repos/${REPO}/rulesets?includes_parents=false" \
+    -q '.[] | "\(.id) \(.name)"')
+
+  ruleset "main" "$payload" "$rulesets"
 
   # A ruleset added in the UI is drift too, in either mode: this script never
   # deletes one, so it would otherwise stay unnoticed.
-  local others
-  others=$(gh api --method GET --paginate "repos/${REPO}/rulesets?includes_parents=false" \
-    -q '.[] | select(.name != "main") | .name')
+  local others="" id name
+  while read -r id name; do
+    if [[ -n "$id" && "$name" != main ]]; then
+      others+="${others:+, }${name}"
+    fi
+  done <<<"$rulesets"
   if [[ -z "$others" ]]; then
     ok "no other rulesets"
   else
-    drifted "rulesets other than main: ${others//$'\n'/, }"
+    drifted "rulesets other than main: ${others}"
   fi
 }
 
-# ruleset <name> <payload>
+# ruleset <name> <payload> <rulesets>
+# <rulesets>: the "<id> <name>" lines configure_ruleset fetches.
 ruleset() {
-  local name="$1" payload="$2" ruleset_id
+  local name="$1" payload="$2" rulesets="$3" ruleset_id="" id rest
 
-  # includes_parents=false: the default response also lists rulesets inherited
-  # from the account, so an account ruleset with the same name would supply the
-  # id, and the script would PUT to it under this repo's path.
-  ruleset_id=$(gh api --method GET --paginate "repos/${REPO}/rulesets?includes_parents=false" \
-    -q ".[] | select(.name == \"${name}\") | .id")
+  while read -r id rest; do
+    if [[ "$rest" == "$name" ]]; then
+      ruleset_id="$id"
+    fi
+  done <<<"$rulesets"
 
   if [[ -n "$ruleset_id" ]]; then
     setting "ruleset ${name}" PUT "rulesets/${ruleset_id}" "$payload"
