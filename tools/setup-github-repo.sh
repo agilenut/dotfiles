@@ -4,20 +4,25 @@ set -euo pipefail
 # ── Usage ────────────────────────────────────────────────────────────────
 usage() {
   cat <<EOF
-Usage: $(basename "$0")
+Usage: $(basename "$0") [--check]
 
-Configure this repository's GitHub settings: merge policy, Dependabot alerts
-and security updates, which actions may run, approval for fork pull requests,
-and the 'main' ruleset.
+Applies the GitHub settings this script declares for this repository, such as
+the merge policy, Dependabot, which actions may run, approval for fork pull
+requests, and the 'main' ruleset.
 
-Takes no arguments. It configures agilenut/dotfiles and stops with an error
-when run from any other checkout.
+  --check  Compare the live settings with the declared ones and change
+           nothing. Exits 1 on any difference.
 
-Safe to re-run at any time. It sets every value without reading the current
-one, so re-running it puts back anything changed in the UI. It does not report
-what it changed.
+Without --check it sets every value without reading the current one, so
+re-running it puts back anything changed in the UI. Run --check first when a
+change in the UI might have been deliberate.
 
-One setting cannot be scripted and is printed as a reminder at the end.
+Either mode reports a ruleset other than 'main' as DRIFT and exits 1, because
+the script never deletes one.
+
+It configures agilenut/dotfiles and stops with an error when run from any
+other checkout. One setting cannot be scripted and is printed as a reminder
+at the end.
 
 Prerequisites:
   - gh CLI authenticated with admin rights on this repository
@@ -26,18 +31,27 @@ Prerequisites:
 EOF
 }
 
-[[ "${1:-}" == "-h" || "${1:-}" == "--help" ]] && {
-  usage
-  exit 0
-}
-[[ $# -gt 0 ]] && {
-  printf 'Unexpected argument: %s\n\n' "$1" >&2
+MODE=apply
+case "${1:-}" in
+  "") ;;
+  --check) MODE=check ;;
+  -h | --help)
+    usage
+    exit 0
+    ;;
+  *)
+    printf 'Unexpected argument: %s\n\n' "$1" >&2
+    usage >&2
+    exit 2
+    ;;
+esac
+[[ $# -le 1 ]] || {
+  printf 'Unexpected argument: %s\n\n' "$2" >&2
   usage >&2
   exit 2
 }
 
 # ── Helpers ──────────────────────────────────────────────────────────────
-log() { printf '\033[0;34m[INFO]\033[0m  %s\n' "$1"; }
 warn() { printf '\033[0;33m[WARN]\033[0m  %s\n' "$1"; }
 error() {
   printf '\033[0;31m[ERROR]\033[0m %s\n' "$1" >&2
@@ -61,10 +75,74 @@ readonly REQUIRED_CHECKS=(lint commit-messages test)
 # app or token that can write check runs can report a passing one.
 readonly ACTIONS_APP_ID=15368
 
+# ── Reporting ────────────────────────────────────────────────────────────
+DRIFT=0
+ok() { printf '  ok      %s\n' "$1"; }
+applied() { printf '  set     %s\n' "$1"; }
+drifted() {
+  printf '  DRIFT   %s\n' "$1"
+  DRIFT=1
+}
+show_diff() {
+  diff -u --label declared --label live <(printf '%s\n' "$1") <(printf '%s\n' "$2") \
+    | sed 's/^/          /' || true
+}
+is_404() { grep -q "HTTP 404" <<<"$1"; }
+
+# Sorts a ruleset's rules by type and its required checks by name, so the order
+# GitHub returns them in can't show as drift. Applied to both sides before they
+# are compared.
+readonly SORT_RULES='walk(
+  if type == "object" and has("rules") then .rules |= sort_by(.type)
+  elif type == "object" and has("required_status_checks") then .required_status_checks |= sort_by(.context)
+  else . end)'
+
+# Keeps only the fields of the live object that the declared payload names, so
+# fields GitHub adds don't count as drift. Arrays of the same length compare
+# element by element; any other shape compares whole.
+# shellcheck disable=SC2016 # jq variables, not shell ones
+readonly PICK='
+def pick($w):
+  if ($w | type) == "object" and type == "object" then
+    . as $l | reduce ($w | keys[]) as $k ({}; .[$k] = ($l[$k] | pick($w[$k])))
+  elif ($w | type) == "array" and type == "array" and length == ($w | length) then
+    . as $l | [range(length) as $i | $l[$i] | pick($w[$i])]
+  else . end;
+'"$SORT_RULES"' | pick($want)'
+
+# setting <label> <method> <path> <payload>
+# Applies the payload, or with --check compares it with the live object read
+# from the same path. An empty path is the repository itself. Returns 1 when
+# applying fails, so a caller can warn instead of stopping.
+setting() {
+  local label="$1" method="$2" path="$3" want="$4" live
+  if [[ "$MODE" == apply ]]; then
+    gh api --method "$method" "repos/${REPO}${path:+/$path}" --silent --input - <<<"$want" \
+      || return 1
+    applied "$label"
+    return
+  fi
+  want=$(jq -S "$SORT_RULES" <<<"$want")
+  if ! live=$(gh api --method GET "repos/${REPO}${path:+/$path}" 2>&1); then
+    # The selected-actions endpoint returns HTTP 409 while every action is
+    # allowed, because the allowlist isn't in effect then.
+    if grep -Eq 'HTTP 409|"status":"409"' <<<"$live"; then
+      drifted "${label}: not in effect"
+      return
+    fi
+    error "Cannot read ${label}: ${live}"
+  fi
+  live=$(jq -S --argjson want "$want" "$PICK" <<<"$live")
+  if [[ "$live" == "$want" ]]; then
+    ok "$label"
+  else
+    drifted "$label"
+    show_diff "$want" "$live"
+  fi
+}
+
 # ── Prerequisites ────────────────────────────────────────────────────────
 check_prerequisites() {
-  log "Checking prerequisites..."
-
   command -v gh >/dev/null 2>&1 \
     || error "GitHub CLI not found. Install: https://cli.github.com"
 
@@ -79,81 +157,92 @@ check_prerequisites() {
     || error "This script configures ${EXPECTED_REPO}, but the checkout is ${REPO}."
 
   VISIBILITY=$(gh repo view --json visibility -q .visibility)
-  log "  Repository: ${REPO} (${VISIBILITY})"
+  echo "${REPO} (${VISIBILITY}, ${MODE})"
 }
 
 # ── Security ─────────────────────────────────────────────────────────────
 configure_security() {
-  log "Configuring security settings..."
+  echo "Security"
+  local out
 
   # Alerts first: security updates need them, and the endpoint accepts the
   # call either way, so the reverse order leaves updates off with no error.
-  gh api --method PUT "repos/${REPO}/vulnerability-alerts" --silent
-  gh api --method PUT "repos/${REPO}/automated-security-fixes" --silent
-  log "  Dependabot alerts + security updates: enabled"
+  if [[ "$MODE" == apply ]]; then
+    gh api --method PUT "repos/${REPO}/vulnerability-alerts" --silent
+    applied "Dependabot alerts"
+    gh api --method PUT "repos/${REPO}/automated-security-fixes" --silent
+    applied "Dependabot security updates"
+  else
+    # Alerts answer 204 when on and 404 when off.
+    if out=$(gh api --method GET "repos/${REPO}/vulnerability-alerts" 2>&1); then
+      ok "Dependabot alerts"
+    elif is_404 "$out"; then
+      drifted "Dependabot alerts: off"
+    else
+      error "Cannot read Dependabot alerts: ${out}"
+    fi
+    if out=$(gh api --method GET "repos/${REPO}/automated-security-fixes" \
+      -q '.enabled and (.paused | not)' 2>&1); then
+      if [[ "$out" == true ]]; then
+        ok "Dependabot security updates"
+      else
+        drifted "Dependabot security updates: off or paused"
+      fi
+    elif is_404 "$out"; then
+      drifted "Dependabot security updates: off"
+    else
+      error "Cannot read Dependabot security updates: ${out}"
+    fi
+  fi
 
   # Secret scanning is free only on public repositories. Push protection
   # refuses a push that contains a secret, instead of reporting it after it
   # reaches the remote.
   if [[ "$VISIBILITY" == "PUBLIC" ]]; then
-    if gh api "repos/${REPO}" --method PATCH --silent --input - <<'JSON'; then
-{
-  "security_and_analysis": {
-    "secret_scanning": { "status": "enabled" },
-    "secret_scanning_push_protection": { "status": "enabled" }
-  }
-}
-JSON
-      log "  Secret scanning + push protection: enabled"
-    else
-      warn "Could not enable secret scanning; set it under Settings -> Advanced Security."
-    fi
+    setting "secret scanning + push protection" PATCH "" '{
+      "security_and_analysis": {
+        "secret_scanning": { "status": "enabled" },
+        "secret_scanning_push_protection": { "status": "enabled" }
+      }
+    }' || warn "Could not enable secret scanning; set it under Settings -> Advanced Security."
   fi
 }
 
 # ── Merge settings ───────────────────────────────────────────────────────
 configure_merge_settings() {
-  log "Configuring merge settings..."
+  echo "Merge settings"
 
-  gh api "repos/${REPO}" \
-    --method PATCH \
-    --silent \
-    -F allow_squash_merge=true \
-    -F allow_merge_commit=false \
-    -F allow_rebase_merge=false \
-    -F allow_auto_merge=true \
-    -F allow_update_branch=true \
-    -F delete_branch_on_merge=true \
-    -F has_wiki=false
-
-  log "  Squash merge only, auto-merge, update branch, delete on merge: enabled"
-  log "  Wiki: disabled"
+  setting "squash merge only, auto-merge, update branch, delete on merge, no wiki" PATCH "" '{
+    "allow_squash_merge": true,
+    "allow_merge_commit": false,
+    "allow_rebase_merge": false,
+    "allow_auto_merge": true,
+    "allow_update_branch": true,
+    "delete_branch_on_merge": true,
+    "has_wiki": false
+  }'
 
   # Default token permission is read, so a compromised action cannot push.
   # The test workflow also declares contents: read; this is the repository
   # default behind it.
-  gh api "repos/${REPO}/actions/permissions/workflow" \
-    --method PUT \
-    --silent \
-    -F can_approve_pull_request_reviews=false \
-    -F default_workflow_permissions=read
-
-  log "  Default workflow permissions: read"
+  setting "workflow token: read" PUT "actions/permissions/workflow" '{
+    "default_workflow_permissions": "read",
+    "can_approve_pull_request_reviews": false
+  }'
 }
 
 # ── Allowed actions ──────────────────────────────────────────────────────
 configure_allowed_actions() {
-  log "Restricting allowed actions..."
+  echo "Actions"
 
   # SHA pinning refuses any action not locked to a commit. Workflows keep
   # readable version tags because actions.lock records the commit for each one,
   # and GitHub counts that as pinned.
-  gh api "repos/${REPO}/actions/permissions" \
-    --method PUT \
-    --silent \
-    -F enabled=true \
-    -f allowed_actions=selected \
-    -F sha_pinning_required=true
+  setting "selected actions only, SHA pinning required" PUT "actions/permissions" '{
+    "enabled": true,
+    "allowed_actions": "selected",
+    "sha_pinning_required": true
+  }'
 
   # This allowlist limits which publishers' actions may run at all.
   #
@@ -162,34 +251,25 @@ configure_allowed_actions() {
   # actions under `actions/`. Every field is set because GitHub fills in a
   # default for an omitted one, and that default would be applied each time
   # this script runs, without being recorded here.
-  gh api "repos/${REPO}/actions/permissions/selected-actions" \
-    --method PUT \
-    --silent \
-    --input - <<'JSON'
-{
-  "github_owned_allowed": false,
-  "verified_allowed": false,
-  "patterns_allowed": ["actions/*"]
-}
-JSON
-
-  log "  Allowed: actions/*, SHA pinning required"
+  setting "allowlist: actions/*" PUT "actions/permissions/selected-actions" '{
+    "github_owned_allowed": false,
+    "verified_allowed": false,
+    "patterns_allowed": ["actions/*"]
+  }'
 
   # A fork pull request from anyone without write access waits for approval
   # before its workflows run. GitHub's default asks only until a contributor's
   # first PR is merged; after that, the macOS test job runs their fork's code
   # unapproved.
-  gh api "repos/${REPO}/actions/permissions/fork-pr-contributor-approval" \
-    --method PUT \
-    --silent \
-    -f approval_policy=all_external_contributors
-
-  log "  Fork pull request workflows: approval required for all external contributors"
+  setting "fork PR approval: all external contributors" PUT \
+    "actions/permissions/fork-pr-contributor-approval" '{
+    "approval_policy": "all_external_contributors"
+  }'
 }
 
 # ── main ruleset ─────────────────────────────────────────────────────────
 configure_ruleset() {
-  log "Configuring the 'main' ruleset..."
+  echo "Rulesets"
 
   local contexts payload
   contexts=$(printf '%s\n' "${REQUIRED_CHECKS[@]}" \
@@ -227,31 +307,37 @@ configure_ruleset() {
     ]
   }')
 
-  upsert_ruleset "main" "$payload"
-  log "  Required checks: ${REQUIRED_CHECKS[*]}"
+  ruleset "main" "$payload"
+
+  # A ruleset added in the UI is drift too, in either mode: this script never
+  # deletes one, so it would otherwise stay unnoticed.
+  local others
+  others=$(gh api --method GET --paginate "repos/${REPO}/rulesets?includes_parents=false" \
+    -q '.[] | select(.name != "main") | .name')
+  if [[ -z "$others" ]]; then
+    ok "no other rulesets"
+  else
+    drifted "rulesets other than main: ${others//$'\n'/, }"
+  fi
 }
 
-upsert_ruleset() {
+# ruleset <name> <payload>
+ruleset() {
   local name="$1" payload="$2" ruleset_id
 
   # includes_parents=false: the default response also lists rulesets inherited
   # from the account, so an account ruleset with the same name would supply the
   # id, and the script would PUT to it under this repo's path.
-  ruleset_id=$(gh api --paginate "repos/${REPO}/rulesets?includes_parents=false" \
+  ruleset_id=$(gh api --method GET --paginate "repos/${REPO}/rulesets?includes_parents=false" \
     -q ".[] | select(.name == \"${name}\") | .id")
 
   if [[ -n "$ruleset_id" ]]; then
-    gh api "repos/${REPO}/rulesets/${ruleset_id}" \
-      --method PUT \
-      --silent \
-      --input - <<<"$payload"
-    log "  Ruleset '${name}': updated (id: ${ruleset_id})"
+    setting "ruleset ${name}" PUT "rulesets/${ruleset_id}" "$payload"
+  elif [[ "$MODE" == apply ]]; then
+    gh api --method POST "repos/${REPO}/rulesets" --silent --input - <<<"$payload"
+    applied "ruleset ${name} (created)"
   else
-    gh api "repos/${REPO}/rulesets" \
-      --method POST \
-      --silent \
-      --input - <<<"$payload"
-    log "  Ruleset '${name}': created"
+    drifted "ruleset ${name}: missing"
   fi
 }
 
@@ -278,7 +364,21 @@ main() {
   configure_allowed_actions
   configure_ruleset
   print_manual_steps
-  log "Done."
+
+  echo
+  if [[ "$DRIFT" -ne 0 ]]; then
+    if [[ "$MODE" == apply ]]; then
+      echo "Settings applied, but drift remains that this script doesn't fix (DRIFT above)."
+    else
+      echo "Live settings differ from the declared ones (DRIFT above)."
+    fi
+    exit 1
+  fi
+  if [[ "$MODE" == apply ]]; then
+    echo "Settings applied. Run with --check to confirm the scripted settings match."
+  else
+    echo "Every scripted setting matches."
+  fi
 }
 
-main "$@"
+main

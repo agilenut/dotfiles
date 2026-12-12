@@ -185,9 +185,10 @@ pull request, start the "Test Dotfiles" workflow by hand from the Actions tab.
 
 `tools/setup-github-repo.sh` sets the repository's GitHub settings,
 including the `main` ruleset with its required checks and the list of
-actions allowed to run. It sets every value without reading the current
-one, so re-running it puts back anything changed in the UI. It ends with a
-reminder to check by hand the one setting it can't set.
+actions allowed to run. Re-running it puts back anything changed in the
+UI; `--check` compares the live settings with the declared ones and
+changes nothing. `--help` covers exit codes and the one setting it can't
+set.
 
 Each action is referenced by an exact version and pinned to a commit in
 `.github/workflows/actions.lock`, which CI verifies; Dependabot updates the
