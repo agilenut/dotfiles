@@ -79,14 +79,10 @@ command in this step except the ones a step says to run from the main checkout
 
 Ask the user before applying scripts, macOS defaults, or system-wide changes.
 A `.chezmoidata.toml` edit to a list this machine renders changes what the
-package script renders to, so the next apply runs that script again. It walks
-every package in the lists, skipping what is already installed, so that apply
-prints a long log and takes far longer than a file apply. Say so when you ask.
-For a cask the script treats an existing `.app` as installed, so a success line
-in its log says only that the bundle is there, not which cask installed it.
-Don't tell the user the app came from the cask `.chezmoidata.toml` names on the
-strength of that line; the repo README's Alacritty section has the check that
-answers it.
+package script renders to, so the next apply that includes scripts runs that
+script again. It walks every package in the lists, skipping what is already
+installed, so that apply prints a long log and takes far longer than a file
+apply. Say so when you ask.
 
 1. Check the main checkout with `git -C <repo> status`:
    - On main and clean: `git -C <repo> pull`, so merged work doesn't show
@@ -146,11 +142,12 @@ _Some changes need another step before they take effect. The deployment doc's
 - A deleted or renamed source file: the old target stays deployed. Add it
   to `home/.chezmoiremove`.
 - A new prompt in `.chezmoi.toml.tmpl`: the user runs `chezmoi init`.
-- A `run_once_` script that hasn't changed won't run again. To make one run
+- A `run_once_` script that hasn't changed won't run again. To make one pending
   again, delete that script's own state entry; deleting the whole `scriptState`
-  bucket instead re-runs every script, package installs and macOS defaults
-  included. Ask the user before either, and tell them the delete alone changes
-  nothing: the scripts apply is what runs it, and a named-target apply won't.
+  bucket instead makes every script whose state lives there pending, package
+  installs and macOS defaults included. Ask the user before either, and tell
+  them the delete alone changes nothing: the scripts apply is what runs it, and
+  a named-target apply won't.
   Use Step 3's `--include=scripts` apply, with everything that item asks for.
   The deployment doc's "When an apply isn't enough" section has the hash lookup
   and both deletes.

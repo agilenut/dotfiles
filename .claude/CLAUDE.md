@@ -191,7 +191,7 @@ re-chase a ruled-out cause (e.g. delta not syntax-highlighting PHP diffs).
 
 ## Gotchas
 
-- Editing a package list this machine renders makes the next apply re-run the package script; the `dotfiles` skill's Deploy step has what to tell the user, and [docs/deployment.md](../docs/deployment.md#when-an-apply-isnt-enough) has how `run_once_` state is keyed
+- Editing a package list this machine renders makes the next apply that includes scripts re-run the package script; the `dotfiles` skill's Deploy step has what to tell the user, and [docs/deployment.md](../docs/deployment.md#when-an-apply-isnt-enough) has how `run_once_` state is keyed
 - macOS sandboxed apps (Safari) store prefs in `~/Library/Containers/` - requires Full Disk Access
 - Some dotfiles-test checks require sudo (firewall tests) or Full Disk Access (Safari)
 - `dotfiles-test` runs from installed location (`~/.local/bin`); to test source changes before `chezmoi apply`, run `./home/dot_local/bin/executable_dotfiles-test` or use VS Code's "Run Test Task"

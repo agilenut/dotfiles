@@ -159,8 +159,8 @@ already installed. Data this machine never renders (another platform's list, an
 inactive profile) changes nothing.
 
 To re-run a script whose contents haven't changed, delete that script's own
-state entry. Deleting the bucket re-runs every `run_once_` and `run_onchange_`
-script, including package installs and macOS defaults:
+state entry. Deleting the bucket makes every script whose state lives there
+pending again, package installs and macOS defaults included:
 
 ```bash
 # what has run: content hash, then the script it belongs to
@@ -172,10 +172,8 @@ chezmoi state delete-bucket --bucket=scriptState          # all of them
 There is no target to name for a script, so use `chezmoi apply
 --include=scripts`, which runs scripts and deploys no files. It runs every
 script chezmoi considers pending, not only the one whose state you deleted, so
-list those first with `chezmoi status --include=scripts` and read what one will
-do with `chezmoi execute-template < home/.chezmoiscripts/<file>`. An apply with
-no named target runs pending scripts as well, which is why the externals row
-above carries the same warning.
+list those first with `chezmoi status --include=scripts`. An apply with no
+named target runs pending scripts as well.
 
 ## Recovering an edit made to a deployed copy
 
