@@ -5,6 +5,11 @@ on:
     branches: [main]
   workflow_dispatch: # Manual trigger for feature branches
 
+# All three jobs only read the repo. The test job installs one cask from a tap
+# outside homebrew-cask, so a run evaluates cask code this repo doesn't own.
+permissions:
+  contents: read
+
 jobs:
   lint:
     runs-on: ubuntu-latest

@@ -20,18 +20,18 @@ On first run, you'll be prompted to select a profile:
 
 ## Per-Machine Setup
 
-Wire up git commit signing and chezmoi file encryption. Requires the
-1Password CLI: `brew install --cask 1password-cli`, then enable Settings →
-Developer → Integrate with 1Password CLI.
+Wire up git commit signing and chezmoi file encryption. Both need the 1Password
+CLI: run `brew install --cask 1password-cli`, then enable Settings → Developer
+→ Integrate with 1Password CLI.
 
-**First-ever machine** — generate the age key and back it up:
+**First-ever machine** - generate the age key and back it up:
 
 ```bash
 mkdir -p ~/.config/chezmoi && age-keygen -o ~/.config/chezmoi/key.txt && chmod 600 ~/.config/chezmoi/key.txt
 op document create ~/.config/chezmoi/key.txt --title "Chezmoi Age Key" --vault Private
 ```
 
-**New machine** — restore from that backup:
+**New machine** - restore from that backup:
 
 ```bash
 fetch-chezmoi-age-key
@@ -45,7 +45,7 @@ chezmoi apply
 fetch-git-signing-key-personal
 ```
 
-First-ever machine only — register the public key on GitHub once
+First-ever machine only - register the public key on GitHub once
 (Settings → SSH and GPG keys → **New signing key**, paste
 `~/.ssh/id_ed25519_git_signing_key_personal.pub`). Other machines reuse it.
 
@@ -90,7 +90,11 @@ Then set `profile = "work"` in `~/.config/chezmoi/chezmoi.toml`.
 
 - **zsh** with [antidote](https://github.com/mattmc3/antidote) plugin manager
 - **oh-my-posh** prompt with custom theme
-- **Alacritty** terminal (macOS)
+- **Alacritty** terminal (macOS), from
+  [agilenut/homebrew-tap](https://github.com/agilenut/homebrew-tap) because
+  Homebrew disabled the official cask. macOS blocks the first launch of each
+  new build; open it once, then approve it in System Settings → Privacy &
+  Security
 - Plugins: fzf-tab, fast-syntax-highlighting, zsh-autosuggestions
 
 ### Core Tools (all profiles)

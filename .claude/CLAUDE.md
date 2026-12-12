@@ -4,14 +4,11 @@ Cross-platform dotfiles managed with [chezmoi](https://www.chezmoi.io/), followi
 
 ## Architecture
 
-### How Chezmoi Works
+### Source and target
 
-Source files in `home/` are transformed and installed to target locations:
-
-- `dot_` prefix → `.` (hidden file)
-- `executable_` prefix → chmod +x
-- `.tmpl` suffix → Go template processing (stripped from target)
-- `run_once_` scripts execute once per machine
+Source files in `home/` are transformed and installed to target locations.
+[docs/deployment.md](../docs/deployment.md#source-and-target) lists the
+source-name prefixes and suffixes, and what each one does.
 
 ### Key Directories
 
@@ -61,7 +58,7 @@ Profile data is defined in `home/.chezmoidata.toml`. The install script (`run_on
 
 Always edit in `home/`, never target files directly. The `dotfiles` skill
 has the deploy steps; [docs/deployment.md](../docs/deployment.md) explains
-source names and why each step exists.
+why each step exists.
 
 ### Testing Changes
 
@@ -86,7 +83,7 @@ Theming is runtime `$THEME`-driven. `themes/palette.toml` is the single source
 of truth; `theme-gen` renders it × the templates in `themes/templates/` into
 committed plain per-tool per-theme outputs under `home/dot_config/<tool>/themes/`.
 Tools select at runtime from `$THEME` (derived in `dot_zshenv`); `theme <name>`
-switches by writing `$XDG_STATE_HOME/theme` — no chezmoi apply. Non-env GUI tools
+switches by writing `$XDG_STATE_HOME/theme` - no chezmoi apply. Non-env GUI tools
 (alacritty, quicklook) follow via a switcher-written `current.*` file.
 
 When a change touches `themes/palette.toml` or a template in `themes/templates/`
@@ -97,7 +94,7 @@ eyes on the result before committing or opening a PR:
 2. Run `theme-gallery` yourself (regenerates `docs/theme-gallery/<theme>.html`).
 3. Run `git diff` on the generated HTML yourself and summarize for the user
    which colors moved (the inline hex changes) and in which tool/scope. Do NOT
-   ask the user to run the diff — that's your job.
+   ask the user to run the diff - that's your job.
 4. Surface the regenerated pages for the user to open and eyeball, and get their
    explicit visual approval before committing or opening a PR.
 5. Commit the regenerated outputs + gallery in the same PR as the palette change.
@@ -175,13 +172,13 @@ chezmoi add ~/.config/newapp/config
 
 This repo is public. Never commit PII:
 
-- Real first/last names — use the repo's GitHub username (the `<owner>` in the repo URL, also visible via `gh repo view --json owner --jq .owner.login`) instead
-- Real client / project / company names — use fictional placeholders (`acme`, `widgets`)
-- Personal email addresses — use the GitHub no-reply email
+- Real first/last names - use the repo's GitHub username (the `<owner>` in the repo URL, also visible via `gh repo view --json owner --jq .owner.login`) instead
+- Real client / project / company names - use fictional placeholders (`acme`, `widgets`)
+- Personal email addresses - use the GitHub no-reply email
 - Hostnames, IPs, infrastructure identifiers
 - API keys, tokens, secrets
 
-Applies to launchd labels, comments, examples, template defaults, test fixtures, scripts — anything that gets committed.
+Applies to launchd labels, comments, examples, template defaults, test fixtures, scripts - anything that gets committed.
 
 **Encrypted files:** when committing them (`chezmoi add --encrypt`), describe by **role** not **content** (e.g., "tack staging + prod aliases" rather than "tack-staging (1.2.3.4) + tack-prod (5.6.7.8)"). Commit messages are part of the public history; leaking decrypted values into the message undoes the encryption.
 
@@ -194,8 +191,7 @@ re-chase a ruled-out cause (e.g. delta not syntax-highlighting PHP diffs).
 
 ## Gotchas
 
-- The `.tmpl` suffix is stripped from target filenames
-- `run_once_` scripts run once per version of their contents: an edited one runs again on the next apply, and a rename alone doesn't re-run it
+- Editing a package list this machine renders makes the next apply that includes scripts re-run the package script; the `dotfiles` skill's Deploy step has what to tell the user, and [docs/deployment.md](../docs/deployment.md#when-an-apply-isnt-enough) has how `run_once_` state is keyed
 - macOS sandboxed apps (Safari) store prefs in `~/Library/Containers/` - requires Full Disk Access
 - Some dotfiles-test checks require sudo (firewall tests) or Full Disk Access (Safari)
 - `dotfiles-test` runs from installed location (`~/.local/bin`); to test source changes before `chezmoi apply`, run `./home/dot_local/bin/executable_dotfiles-test` or use VS Code's "Run Test Task"
@@ -207,6 +203,6 @@ re-chase a ruled-out cause (e.g. delta not syntax-highlighting PHP diffs).
 - **A trailing wildcard can't pin an option that can be repeated.** `Bash(gh api -X GET *)` reads as "GET only", but `gh` uses the last `-X`/`--method`, so `gh api -X GET <path> -X DELETE` ran as a DELETE. Deny rules for any second method flag close it; they have no space after the flag so `--method=DELETE` and `-XDELETE` match too. They also deny a `gh api -X GET` whose argument nests another `$(gh api -X GET …)`, which is rare and already needed approval. Look for the same defect wherever a rule ending in `*` "pins" an option.
 - **git accepts any unique prefix of a long option**, so a deny for `--upload-pack` also needs `--upl`.
 - **An allow rule for a command whose arguments choose the host it contacts needs ask rules for those arguments.** With `cat` allowed, an allowed network command aimed at an attacker's host sends local files out with no check. The `ask` list in `home/dot_claude/settings.json` covers a URL, `--hostname`, and package-index flags on the allowed network commands, plus `aws --endpoint-url` and `auth0 api` with a full URL. `WebFetch` and `dig` have no allow rule for the same reason, so the classifier checks each one.
-- Claude Code has its own built-in safelist for common read-only commands (`git status`, `git diff`, `ls`, etc.) that auto-allow regardless of `settings.json`. When validating permission patterns empirically, use commands Claude is unlikely to safelist — fictitious binary names (`zzz-test-foo`) work cleanly because they're definitely not in the safelist.
-- In auto mode, writes to `.claude/**` and `~/.claude/` route to the classifier no matter what the allow rules say, and edits to a `CLAUDE.md` are commonly denied as `[Instruction Poisoning]`. This repo's agent config lives in both `.claude/` and `home/dot_claude/`, so the denial is routine here. This check, not the deny rules on settings and hooks, is what protects those files; the deny rules catch accidental writes. Ask the user to switch to manual mode (Shift+Tab) — only they can change it — rather than reworking the text to get past the classifier.
+- Claude Code has its own built-in safelist for common read-only commands (`git status`, `git diff`, `ls`, etc.) that auto-allow regardless of `settings.json`. When validating permission patterns empirically, use commands Claude is unlikely to safelist - fictitious binary names (`zzz-test-foo`) work cleanly because they're definitely not in the safelist.
+- In auto mode, writes to `.claude/**` and `~/.claude/` route to the classifier no matter what the allow rules say, and edits to a `CLAUDE.md` are commonly denied as `[Instruction Poisoning]`. This repo's agent config lives in both `.claude/` and `home/dot_claude/`, so the denial is routine here. This check, not the deny rules on settings and hooks, is what protects those files; the deny rules catch accidental writes. Ask the user to switch to manual mode (Shift+Tab) - only they can change it - rather than reworking the text to get past the classifier.
 - Claude Code reads `settings.json` permission rules and hooks at session start. Edits to `~/.claude/settings.json` mid-session don't affect the running session; to test a new pattern, start a fresh session (`claude -p` works for a scripted check).

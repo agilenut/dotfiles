@@ -54,7 +54,7 @@ test_commands_installed() {
   fi
 
   # eza: in darwin, dnf, and pacman core. Skipped on apt (not in default
-  # repos — see chezmoidata.toml comment).
+  # repos - see chezmoidata.toml comment).
   if [[ "$(uname)" == "Darwin" ]] || command -v dnf &>/dev/null \
     || command -v pacman &>/dev/null; then
     commands+=("eza")
@@ -68,13 +68,13 @@ test_commands_installed() {
 
   # lazygit: in darwin and pacman core. Skipped on apt (not in Debian 12 /
   # Ubuntu 22.04|24.04 default repos) and dnf (not in Fedora default repos
-  # — see chezmoidata.toml comments).
+  # - see chezmoidata.toml comments).
   if [[ "$(uname)" == "Darwin" ]] || command -v pacman &>/dev/null; then
     commands+=("lazygit")
   fi
 
   # delta (git-delta): in darwin, dnf, and pacman core. Skipped on apt
-  # (not in Debian 12 / Ubuntu 22.04 default repos — see chezmoidata.toml
+  # (not in Debian 12 / Ubuntu 22.04 default repos - see chezmoidata.toml
   # comments). Package name is `git-delta`; binary is `delta`.
   if [[ "$(uname)" == "Darwin" ]] || command -v dnf &>/dev/null \
     || command -v pacman &>/dev/null; then
@@ -115,4 +115,5 @@ test_casks_installed() {
   check_app "1Password"
   check_app "AppCleaner"
   check_app "Rectangle Pro"
+  check_app "Alacritty"
 }

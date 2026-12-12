@@ -29,9 +29,13 @@ _Work out whether chezmoi deploys the file and where its source is._
   skills in `~/.claude/skills/synced/`): edit it in place and stop here.
 - A new file: put it in the source folder for its target folder
   (`chezmoi source-path <target folder>`). A new top-level folder follows
-  chezmoi's naming (`dot_`, `executable_`, `private_`).
+  chezmoi's naming; the deployment doc's "Source and target" lists the
+  source-name prefixes and suffixes.
 - Source ends in `.tmpl`: edit the template, then check what it renders
-  with `chezmoi cat <target>`.
+  with `chezmoi cat <target>`. A script under `.chezmoiscripts/` deploys no
+  target, so render it with `chezmoi execute-template < <source>`. Both read
+  the main checkout without the `-S`/`-W` flags from Step 3, so pass them
+  when the work is in a worktree.
 - Source ends in `.age` (encrypted): you can't edit it. Ask the user to run
   `chezmoi edit <target>` (with the `-S`/`-W` flags from Step 3 when the
   work is in a worktree); don't decrypt it or re-add it yourself.
@@ -61,17 +65,24 @@ _The change is dotfiles work, not an edit in the current project._
   the Edit tool, not Bash: Claude Code prompts before an Edit under
   `~/.claude` or outside the project, which leaves the user the choice,
   and an auto-mode Bash write may not prompt at all. Then ask "Bring this
-  into the source now? y/n" (recommend y: the next apply reverts it), and
-  if yes, follow Recover, below.
+  into the source now? y/n" (recommend y: otherwise the next apply stops on
+  it), and if yes, follow Recover, below.
 
 ## Step 3: Deploy
 
 _Apply only the files you changed, after checking for changes you didn't
 make._
 
-From a worktree, add `-S <worktree>/home -W <worktree>` to `diff` and
-`apply`; without them chezmoi reads the main checkout. Ask the user before
-applying scripts, macOS defaults, or system-wide changes.
+From a worktree, add `-S <worktree>/home -W <worktree>` to every chezmoi
+command in this step except the ones a step says to run from the main checkout
+(item 2, and item 6's repeat); without them chezmoi reads the main checkout.
+
+Ask the user before applying scripts, macOS defaults, or system-wide changes.
+A `.chezmoidata.toml` edit to a list this machine renders changes what the
+package script renders to, so the next apply that includes scripts runs that
+script again. It walks every package in the lists, skipping what is already
+installed, so that apply prints a long log and takes far longer than a file
+apply. Say so when you ask.
 
 1. Check the main checkout with `git -C <repo> status`:
    - On main and clean: `git -C <repo> pull`, so merged work doesn't show
@@ -85,8 +96,9 @@ applying scripts, macOS defaults, or system-wide changes.
 2. Run `chezmoi diff <target>` from the main checkout (no `-S`/`-W`). Skip
    this for a new target; there is nothing to compare. Any difference you
    didn't make is an edit to the deployed copy or another branch's change
-   that was applied before it merged, and applying would revert it. Stop,
-   say which you think it is, and offer:
+   that was applied before it merged. chezmoi asks about an edit it didn't
+   write and replaces its own earlier write without asking. Stop, say which
+   you think it is, and offer:
    - (a) bring it into the source first (Recover, below) - recommend for
      an edit to the deployed copy
    - (b) wait until the other branch merges - recommend for another
@@ -95,10 +107,21 @@ applying scripts, macOS defaults, or system-wide changes.
 3. From a worktree, run the same diff with `-S`/`-W` and check it shows
    only your change.
 4. Apply named targets only: `chezmoi apply -v <target>...`. A bare
-   `chezmoi apply` deploys everything that differs, and with no terminal it
-   stops at the first file that changed since chezmoi wrote it, applying
-   nothing. For a new file in a new folder, name the folder; chezmoi won't
-   create it from a file target.
+   `chezmoi apply` deploys everything that differs **and runs every pending
+   script**, and with no terminal it stops at the first file that changed
+   since chezmoi wrote it. For a new file in a new folder, name the folder;
+   chezmoi won't create it from a file target.
+   - A script has no target, so `chezmoi apply --include=scripts` is what runs
+     scripts without deploying files. It runs every script chezmoi considers
+     pending, not only the one you meant, so list those with
+     `chezmoi status --include=scripts` and name them in the ask: the scripts in
+     `.chezmoiscripts/` change the machine outside `~`, installing packages,
+     setting macOS defaults and editing `/etc/pam.d` among them. Say that from a
+     worktree they run the branch's rendered versions, not main's, and offer to
+     show one first with `chezmoi execute-template < <source>`. Status prints
+     each script as its source file without the `run_*` prefix and `.tmpl`, so
+     the source is the matching file under `home/.chezmoiscripts/`, in the same
+     subfolder if the name has one.
 5. Run `chezmoi diff <target>` again (with the same flags) and confirm it is
    empty.
    - For a file an app also writes, make the app save without a real
@@ -111,8 +134,8 @@ applying scripts, macOS defaults, or system-wide changes.
 
 ## Step 4: Finish what an apply doesn't do
 
-_Some changes need another step before they take effect. The doc's "When
-an apply isn't enough" table has the full list._
+_Some changes need another step before they take effect. The deployment doc's
+"When an apply isn't enough" table has the full list._
 
 - `settings.json` or a hook: a running Claude Code session keeps its
   settings; start a new session to test.
@@ -120,9 +143,15 @@ an apply isn't enough" table has the full list._
 - A deleted or renamed source file: the old target stays deployed. Add it
   to `home/.chezmoiremove`.
 - A new prompt in `.chezmoi.toml.tmpl`: the user runs `chezmoi init`.
-- A `run_once_` script runs again only when its contents change.
-  Re-running an unchanged one means clearing the state of all of them,
-  which re-runs package installs and macOS defaults; ask the user first.
+- A `run_once_` script that hasn't changed won't run again. To make one pending
+  again, delete that script's own state entry; deleting the whole `scriptState`
+  bucket instead makes every script whose state lives there pending, package
+  installs and macOS defaults included. Ask the user before either, and tell
+  them the delete alone changes nothing: the `--include=scripts` apply is what
+  runs it, and a named-target apply won't. Run it as Step 3's item 4 describes,
+  with everything that item asks for.
+  The deployment doc's "When an apply isn't enough" section has the hash lookup
+  and both deletes.
 
 ## Recover an edit made to a deployed copy
 
