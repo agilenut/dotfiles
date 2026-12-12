@@ -84,9 +84,6 @@ jobs:
     steps:
       - uses: actions/checkout@v6.1.0
 
-      - name: Install chezmoi
-        run: sh -c "$(curl -fsLS get.chezmoi.io)"
-
       # Best effort. The runner image bundles Homebrew metadata from its weekly
       # build, and refreshing it avoids installing against stale formulae. It
       # also reaches every tap the image ships, including ones these dotfiles
@@ -95,9 +92,14 @@ jobs:
       - name: Refresh Homebrew metadata
         run: brew update || echo "brew update failed; continuing with bundled metadata"
 
+      # Homebrew, the same source the core package list uses, instead of the
+      # unpinned get.chezmoi.io install script.
+      - name: Install chezmoi
+        run: brew install chezmoi
+
       - name: Apply dotfiles
         run: |
-          ./bin/chezmoi init --apply --source=${{ github.workspace }} \
+          chezmoi init --apply --source=${{ github.workspace }} \
             --override-data '{"profile":"personal"}'
 
       - name: Run tests
