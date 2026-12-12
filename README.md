@@ -191,7 +191,9 @@ reminder to check by hand the one setting it can't set.
 
 Each action is referenced by an exact version and pinned to a commit in
 `.github/workflows/actions.lock`, which CI verifies; Dependabot updates the
-tag and the lockfile together.
+tag and the lockfile together. The repository requires SHA pinning, which the
+lockfile satisfies, so GitHub refuses to run a workflow that references
+actions by tag and isn't in the lockfile.
 
 ## Development
 

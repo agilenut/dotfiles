@@ -7,7 +7,8 @@ usage() {
 Usage: $(basename "$0")
 
 Configure this repository's GitHub settings: merge policy, Dependabot alerts
-and security updates, which actions may run, and the 'main' ruleset.
+and security updates, which actions may run, approval for fork pull requests,
+and the 'main' ruleset.
 
 Takes no arguments. It configures agilenut/dotfiles and stops with an error
 when run from any other checkout.
@@ -23,13 +24,16 @@ Prerequisites:
     ('gh auth status' to check)
   - jq
 EOF
-  exit "$1"
 }
 
-[[ "${1:-}" == "-h" || "${1:-}" == "--help" ]] && usage 0
+[[ "${1:-}" == "-h" || "${1:-}" == "--help" ]] && {
+  usage
+  exit 0
+}
 [[ $# -gt 0 ]] && {
   printf 'Unexpected argument: %s\n\n' "$1" >&2
-  usage 1
+  usage >&2
+  exit 2
 }
 
 # ── Helpers ──────────────────────────────────────────────────────────────
@@ -141,15 +145,17 @@ configure_merge_settings() {
 configure_allowed_actions() {
   log "Restricting allowed actions..."
 
+  # SHA pinning refuses any action not locked to a commit. Workflows keep
+  # readable version tags because actions.lock records the commit for each one,
+  # and GitHub counts that as pinned.
   gh api "repos/${REPO}/actions/permissions" \
     --method PUT \
     --silent \
     -F enabled=true \
     -f allowed_actions=selected \
-    -F sha_pinning_required=false
+    -F sha_pinning_required=true
 
-  # actions.lock pins the commit behind each version; this allowlist limits
-  # which publishers' actions may run at all.
+  # This allowlist limits which publishers' actions may run at all.
   #
   # github_owned_allowed is false even though every action here is GitHub's
   # own: it would also admit the `github` org, while the pattern admits only
@@ -167,7 +173,18 @@ configure_allowed_actions() {
 }
 JSON
 
-  log "  Allowed: actions/*"
+  log "  Allowed: actions/*, SHA pinning required"
+
+  # A fork pull request from anyone without write access waits for approval
+  # before its workflows run. GitHub's default asks only until a contributor's
+  # first PR is merged; after that, the macOS test job runs their fork's code
+  # unapproved.
+  gh api "repos/${REPO}/actions/permissions/fork-pr-contributor-approval" \
+    --method PUT \
+    --silent \
+    -f approval_policy=all_external_contributors
+
+  log "  Fork pull request workflows: approval required for all external contributors"
 }
 
 # ── main ruleset ─────────────────────────────────────────────────────────
@@ -220,7 +237,7 @@ upsert_ruleset() {
   # includes_parents=false: the default response also lists rulesets inherited
   # from the account, so an account ruleset with the same name would supply the
   # id, and the script would PUT to it under this repo's path.
-  ruleset_id=$(gh api "repos/${REPO}/rulesets?includes_parents=false" \
+  ruleset_id=$(gh api --paginate "repos/${REPO}/rulesets?includes_parents=false" \
     -q ".[] | select(.name == \"${name}\") | .id")
 
   if [[ -n "$ruleset_id" ]]; then
