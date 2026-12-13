@@ -16,7 +16,7 @@ insert_final_newline = true
 trim_trailing_whitespace = false
 
 # Shell scripts - shfmt formatting options (google style guide conventions)
-[{*.sh,*.bash,*.zsh,*zshrc,*zshenv,*zprofile,*zlogin,*zlogout}]
+[{*.sh,*.bash,*.zsh,*.bats,*zshrc,*zshenv,*zprofile,*zlogin,*zlogout}]
 binary_next_line = true
 switch_case_indent = true
 space_redirects = false

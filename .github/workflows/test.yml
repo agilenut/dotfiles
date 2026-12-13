@@ -5,23 +5,41 @@ on:
     branches: [main]
   workflow_dispatch: # Manual trigger for feature branches
 
-# All three jobs only read the repo. The test job installs one cask from a tap
-# outside homebrew-cask, so a run evaluates cask code this repo doesn't own.
+# The jobs only read the repo. The test job installs a cask from a tap outside
+# homebrew-cask, so a run evaluates cask code this repo doesn't own; a
+# read-only token limits what that code can do.
 permissions:
   contents: read
 
+# Each job's check name is required on main. If you change a job's key or
+# `name:`, remove a job, or give it a matrix, update REQUIRED_CHECKS in
+# tools/setup-github-repo.sh in the same commit, and run that script from the
+# branch before its pull request merges; the pull request is blocked on the
+# old name until then. A new job becomes required only once it is listed
+# there and the script runs.
 jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v6.1.0
 
-      - uses: actions/setup-python@v6
+      # Fails when actions.lock is out of sync with the workflows' `uses:`
+      # lines, or a locked commit no longer verifies upstream. Runs right after
+      # checkout, so a bad pin fails before setup-python and cache run.
+      - name: Verify actions.lock
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh extension install github/gh-actions-lock --pin v0.4.1
+          gh actions-lock --verify
+
+      - uses: actions/setup-python@v6.3.0
         with:
           python-version: "3.12"
 
       - name: Cache pre-commit environments
-        uses: actions/cache@v5
+        uses: actions/cache@v5.1.0
         with:
           path: ~/.cache/pre-commit
           key: pre-commit-${{ hashFiles('.pre-commit-config.yaml') }}
@@ -40,7 +58,7 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v6.1.0
         with:
           fetch-depth: 0
 
@@ -64,30 +82,27 @@ jobs:
           fi
 
   test:
-    runs-on: ${{ matrix.os }}
-    strategy:
-      matrix:
-        os: [macos-latest] # Add ubuntu-latest when ready
-      fail-fast: false
+    runs-on: macos-latest
 
     steps:
-      - uses: actions/checkout@v6
-
-      - name: Install chezmoi
-        run: sh -c "$(curl -fsLS get.chezmoi.io)"
+      - uses: actions/checkout@v6.1.0
 
       # Best effort. The runner image bundles Homebrew metadata from its weekly
       # build, and refreshing it avoids installing against stale formulae. It
       # also reaches every tap the image ships, including ones these dotfiles
-      # never use, so a single unreachable tap must not fail the job: a run has
-      # already been lost to a 75s connect timeout on aws/homebrew-tap. On
-      # failure the bundled metadata is used instead.
+      # never use, so a single unreachable tap must not fail the job (a tap has
+      # timed out after 75s). On failure the bundled metadata is used instead.
       - name: Refresh Homebrew metadata
         run: brew update || echo "brew update failed; continuing with bundled metadata"
 
+      # Homebrew installs a checksummed bottle, as the core package list does,
+      # instead of piping the get.chezmoi.io script into sh.
+      - name: Install chezmoi
+        run: brew install chezmoi
+
       - name: Apply dotfiles
         run: |
-          ./bin/chezmoi init --apply --source=${{ github.workspace }} \
+          chezmoi init --apply --source=${{ github.workspace }} \
             --override-data '{"profile":"personal"}'
 
       - name: Run tests

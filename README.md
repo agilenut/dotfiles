@@ -178,10 +178,28 @@ dotfiles-test
 - **sudo** - Firewall and security tests (run interactively)
 - **Full Disk Access** - Safari preference tests (grant in System Settings > Privacy)
 
+**Repo scripts** in `tools/` aren't deployed, so dotfiles-test doesn't
+cover them. A pre-commit hook runs the
+[bats](https://github.com/bats-core/bats-core) tests in `tools/tests/`; run
+it by hand with `pre-commit run bats --all-files`.
+
 ### CI
 
 Tests run on each pull request via GitHub Actions. To test a branch without a
 pull request, start the "Test Dotfiles" workflow by hand from the Actions tab.
+
+`tools/setup-github-repo.sh` sets the repository's GitHub settings,
+including the `main` ruleset with its required checks and the list of
+actions allowed to run. Re-running it puts back anything changed in the
+UI; `--check` compares the live settings with the declared ones and
+changes nothing. `--help` covers exit codes and the one setting it can't
+set.
+
+Each action is referenced by an exact version and pinned to a commit in
+`.github/workflows/actions.lock`, which CI verifies; Dependabot updates the
+tag and the lockfile together. The repository requires SHA pinning, and GitHub
+counts a lockfile entry as pinned. So GitHub refuses to run a workflow that
+references actions by tag and isn't in the lockfile.
 
 ## Development
 
