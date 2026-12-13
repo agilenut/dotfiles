@@ -66,9 +66,12 @@ readonly EXPECTED_REPO="agilenut/dotfiles"
 # Status checks required on main. These are check-run names, which for Actions
 # is a job's `name:` if it sets one and otherwise the job key, with any matrix
 # value in parentheses. GitHub does not discover them - it stores exactly what
-# is listed here - so renaming a job or giving it a matrix needs its name
-# changed here in the same commit, or main waits on a check nothing reports. A
-# new job is required only once it is listed here.
+# is listed here. When you rename or remove a required job, or give it a
+# matrix, change the list here in the same commit, and run this script from
+# that branch before its pull request merges: until then the pull request
+# waits on the old name, which nothing reports. Other open pull requests then
+# wait on any new name until they are updated. A new job becomes required only
+# once it is listed here and the script runs.
 readonly REQUIRED_CHECKS=(lint commit-messages test)
 
 # The GitHub Actions app. Each required check must come from it, so no other
@@ -106,7 +109,7 @@ setting() {
     applied "$label"
     return
   fi
-  want=$(jq -S -L "$JQ_LIB" 'include "setup-github-repo"; sort_rules' <<<"$want")
+  want=$(jq -S -L "$JQ_LIB" 'include "setup-github-repo"; sort_unordered' <<<"$want")
   if ! live=$(gh api --method GET "repos/${REPO}${path:+/$path}" 2>&1); then
     # The selected-actions endpoint returns HTTP 409 while every action is
     # allowed, because the allowlist isn't in effect then.

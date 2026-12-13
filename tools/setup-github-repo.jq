@@ -3,13 +3,14 @@
 # Load with:
 #   jq -L tools 'include "setup-github-repo"; ...'
 
-# Sorts a ruleset's rules by type and its required checks by name, so the order
-# GitHub returns them in can't show as drift. Applied to both sides before they
-# are compared.
-def sort_rules:
+# Sorts a ruleset's rules by type, its required checks by name, and the allowed
+# action patterns, so the order GitHub returns them in can't show as drift.
+# Applied to both sides before they are compared.
+def sort_unordered:
   walk(
     if type == "object" and has("rules") then .rules |= sort_by(.type)
     elif type == "object" and has("required_status_checks") then .required_status_checks |= sort_by(.context)
+    elif type == "object" and has("patterns_allowed") then .patterns_allowed |= sort
     else . end);
 
 # Keeps only the fields of the input that $w names, so fields GitHub adds don't
@@ -23,4 +24,4 @@ def pick($w):
   else . end;
 
 # The live object reduced to what --check compares with the sorted $want.
-def live_view($want): sort_rules | pick($want);
+def live_view($want): sort_unordered | pick($want);

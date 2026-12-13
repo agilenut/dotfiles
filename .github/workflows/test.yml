@@ -11,10 +11,12 @@ on:
 permissions:
   contents: read
 
-# Each job's check name is required on main. Changing a job's key or
-# `name:`, or giving it a matrix, needs REQUIRED_CHECKS in
-# tools/setup-github-repo.sh updated in the same commit. A new job is
-# required only once it is listed there.
+# Each job's check name is required on main. If you change a job's key or
+# `name:`, remove a job, or give it a matrix, update REQUIRED_CHECKS in
+# tools/setup-github-repo.sh in the same commit, and run that script from the
+# branch before its pull request merges; the pull request is blocked on the
+# old name until then. A new job becomes required only once it is listed
+# there and the script runs.
 jobs:
   lint:
     runs-on: ubuntu-latest

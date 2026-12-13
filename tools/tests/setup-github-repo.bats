@@ -7,7 +7,7 @@ TOOLS="$BATS_TEST_DIRNAME/.."
 
 # declared_view <want>: the declared payload as --check compares it.
 declared_view() {
-  jq -S -L "$TOOLS" 'include "setup-github-repo"; sort_rules' <<<"$1"
+  jq -S -L "$TOOLS" 'include "setup-github-repo"; sort_unordered' <<<"$1"
 }
 
 # live_view <want> <live>: the live object as --check compares it.
@@ -95,6 +95,25 @@ matches() {
   # Arrange
   local want='{"rules":[{"type":"required_status_checks","parameters":{"required_status_checks":[{"context":"lint","integration_id":15368},{"context":"test","integration_id":15368}]}}]}'
   local live='{"rules":[{"type":"required_status_checks","parameters":{"required_status_checks":[{"context":"lint","integration_id":15368}]}}]}'
+
+  # Act / Assert
+  run matches "$want" "$live"
+  [ "$status" -eq 1 ]
+}
+
+@test "allowed action patterns GitHub returns in another order still match" {
+  # Arrange
+  local want='{"patterns_allowed":["actions/*","github/*"]}'
+  local live='{"github_owned_allowed":false,"patterns_allowed":["github/*","actions/*"]}'
+
+  # Act / Assert
+  matches "$want" "$live"
+}
+
+@test "a missing allowed action pattern is drift" {
+  # Arrange
+  local want='{"patterns_allowed":["actions/*","github/*"]}'
+  local live='{"patterns_allowed":["actions/*"]}'
 
   # Act / Assert
   run matches "$want" "$live"
