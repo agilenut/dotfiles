@@ -8,19 +8,19 @@
 # Uses pam_reattach for tmux/screen compatibility
 # The sudo_local file survives macOS updates (unlike editing /etc/pam.d/sudo)
 
+# A failed step (for example, sudo with no terminal to prompt on) must fail the
+# script, so chezmoi doesn't record this run_once script as done and retries it
+# on the next apply.
+set -euo pipefail
+
 TEMPLATE="/etc/pam.d/sudo_local.template"
 TARGET="/etc/pam.d/sudo_local"
+PAM_REATTACH="/opt/homebrew/lib/pam/pam_reattach.so"
 
 # Check if template exists (macOS Sonoma+)
 if [[ ! -f "$TEMPLATE" ]]; then
   echo "Touch ID sudo template not found (requires macOS Sonoma+), skipping"
   exit 0
-fi
-
-# Install pam_reattach for tmux support (if not already installed)
-if [[ ! -f "/opt/homebrew/lib/pam/pam_reattach.so" ]]; then
-  echo "Installing pam_reattach for tmux Touch ID support..."
-  brew install pam-reattach
 fi
 
 # Check if already configured with pam_reattach
@@ -29,14 +29,23 @@ if [[ -f "$TARGET" ]] && grep -q "pam_reattach" "$TARGET" 2>/dev/null; then
   exit 0
 fi
 
+# sudo stops working ("unable to initialize PAM") while sudo_local names a
+# module that doesn't exist, even an optional one. The package script, which
+# runs before this one, installs pam-reattach; never write the file without
+# pam_reattach.so.
+if [[ ! -f "$PAM_REATTACH" ]]; then
+  echo "pam_reattach not found at $PAM_REATTACH; not enabling Touch ID for sudo" >&2
+  exit 1
+fi
+
 echo "Enabling Touch ID for sudo (with tmux support)..."
 
 # Create sudo_local with pam_reattach (for tmux) + pam_tid (for Touch ID)
 # Order matters: reattach must come before tid
-sudo tee "$TARGET" >/dev/null <<'EOF'
+sudo tee "$TARGET" >/dev/null <<EOF
 # sudo_local: local config for sudo (survives macOS updates)
 # Enable Touch ID for sudo, including in tmux/screen
-auth       optional       /opt/homebrew/lib/pam/pam_reattach.so ignore_ssh
+auth       optional       $PAM_REATTACH ignore_ssh
 auth       sufficient     pam_tid.so
 EOF
 
