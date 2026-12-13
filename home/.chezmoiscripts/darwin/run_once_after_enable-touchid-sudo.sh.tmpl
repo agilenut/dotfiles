@@ -3,14 +3,13 @@
 # -*- mode: bash; sh-shell: bash -*-
 # vim: set ft=bash :
 
-# Enable Touch ID for sudo authentication (works in tmux too)
-# This modifies /etc/pam.d/sudo_local to allow Touch ID for sudo commands
-# Uses pam_reattach for tmux/screen compatibility
-# The sudo_local file survives macOS updates (unlike editing /etc/pam.d/sudo)
+# Enable Touch ID for sudo, using pam_reattach so it also works in tmux/screen.
+# Writes /etc/pam.d/sudo_local, which survives macOS updates (unlike
+# /etc/pam.d/sudo).
 
 # A failed step (for example, sudo with no terminal to prompt on) must fail the
-# script, so chezmoi doesn't record this run_once script as done and retries it
-# on the next apply.
+# script. chezmoi then leaves this run_once script unrecorded and retries it on
+# the next apply.
 set -euo pipefail
 
 TEMPLATE="/etc/pam.d/sudo_local.template"
@@ -41,7 +40,6 @@ fi
 
 echo "Enabling Touch ID for sudo (with tmux support)..."
 
-# Create sudo_local with pam_reattach (for tmux) + pam_tid (for Touch ID)
 # Order matters: reattach must come before tid
 sudo tee "$TARGET" >/dev/null <<EOF
 # sudo_local: local config for sudo (survives macOS updates)
