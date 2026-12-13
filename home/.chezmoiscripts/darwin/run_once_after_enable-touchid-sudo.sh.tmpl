@@ -34,7 +34,8 @@ fi
 # runs before this one, installs pam-reattach; never write the file without
 # pam_reattach.so.
 if [[ ! -f "$PAM_REATTACH" ]]; then
-  echo "pam_reattach not found at $PAM_REATTACH; not enabling Touch ID for sudo" >&2
+  echo "pam_reattach not found at $PAM_REATTACH; not enabling Touch ID for sudo." >&2
+  echo "Run 'brew install pam-reattach', then 'chezmoi apply' again." >&2
   exit 1
 fi
 
