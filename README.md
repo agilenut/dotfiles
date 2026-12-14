@@ -222,6 +222,11 @@ op read "op://<vault>/<item>/<key>.pem" \
   | gh secret set AUTOMERGE_APP_PRIVATE_KEY --app dependabot
 ```
 
+1Password has no **Copy Secret Reference** for an attached file. To build the
+`op://` path, copy the reference for a field on the same item, keep its vault
+and item parts, and add the file name (`<key>.pem` above), preceded by the
+file's section only if it is in one.
+
 ## Development
 
 ### Repository Structure
