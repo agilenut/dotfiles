@@ -192,14 +192,40 @@ pull request, start the "Test Dotfiles" workflow by hand from the Actions tab.
 including the `main` ruleset with its required checks and the list of
 actions allowed to run. Re-running it puts back anything changed in the
 UI; `--check` compares the live settings with the declared ones and
-changes nothing. `--help` covers exit codes and the one setting it can't
-set.
+changes nothing. `--help` covers exit codes and the one setting that has no
+API.
 
 Each action is referenced by an exact version and pinned to a commit in
 `.github/workflows/actions.lock`, which CI verifies; Dependabot updates the
 tag and the lockfile together. The repository requires SHA pinning, and GitHub
 counts a lockfile entry as pinned. So GitHub refuses to run a workflow that
-references actions by tag and isn't in the lockfile.
+references an action by tag when the lockfile has no entry for it.
+
+Dependabot's pull requests merge themselves once the required checks pass.
+Auto-merge stays on when you push a fix to one, so the fix merges too. To stop
+one, close it. `.github/workflows/automerge.yml` turns on auto-merge as the
+`agilenut-automerge` GitHub App. Every Dependabot pull request here edits files
+under `.github/workflows/`, and GitHub merges such a change only with a token
+that has the Workflows permission, which the App has and `GITHUB_TOKEN` can't
+hold.
+
+The App's client ID and private key are the `AUTOMERGE_APP_CLIENT_ID` and
+`AUTOMERGE_APP_PRIVATE_KEY` secrets, stored only as Dependabot secrets. If
+they're missing or the App isn't installed here, the `automerge` check fails
+on each Dependabot pull request, and the pull request waits to be merged by
+hand. `tools/setup-github-repo.sh` reports a missing secret but never stores
+one. To recreate the secrets, install the App on this repository, then:
+
+```sh
+gh secret set AUTOMERGE_APP_CLIENT_ID --app dependabot --body "<client-id>"
+op read "op://<vault>/<item>/<key>.pem" \
+  | gh secret set AUTOMERGE_APP_PRIVATE_KEY --app dependabot
+```
+
+1Password has no **Copy Secret Reference** for an attached file. To build the
+`op://` path, copy the reference for a field on the same item, keep its vault
+and item parts, and add the file name (`<key>.pem` above), preceded by the
+file's section only if it is in one.
 
 ## Development
 

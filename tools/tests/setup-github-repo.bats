@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
-# Tests for the jq filters setup-github-repo.sh --check uses to decide whether
-# a live setting matches the declared one. Each case compares fixture JSON, so
-# no network or gh login is needed.
+# Tests for the jq filters setup-github-repo.sh uses to decide whether a live
+# setting matches the declared one. Each case uses fixture data, so no network
+# or gh login is needed.
 
 TOOLS="$BATS_TEST_DIRNAME/.."
 
@@ -118,4 +118,51 @@ matches() {
   # Act / Assert
   run matches "$want" "$live"
   [ "$status" -eq 1 ]
+}
+
+# secret_status <want> <live-names>: runs the secret_status filter on
+# <live-names> (one name per line, as gh prints them) and prints its
+# "ok <name>" / "missing <name>" lines.
+secret_status() {
+  jq -Rnr -L "$TOOLS" --argjson want "$1" 'include "setup-github-repo"; secret_status($want)' <<<"$2"
+}
+
+@test "every declared secret is ok when it exists" {
+  # Arrange
+  local want='["AUTOMERGE_APP_CLIENT_ID","AUTOMERGE_APP_PRIVATE_KEY"]'
+  local live
+  live=$(printf 'OTHER\nAUTOMERGE_APP_PRIVATE_KEY\nAUTOMERGE_APP_CLIENT_ID')
+
+  # Act
+  run secret_status "$want" "$live"
+
+  # Assert
+  [ "$status" -eq 0 ]
+  [ "$output" = "$(printf 'ok AUTOMERGE_APP_CLIENT_ID\nok AUTOMERGE_APP_PRIVATE_KEY')" ]
+}
+
+@test "a declared secret that doesn't exist is missing" {
+  # Arrange
+  local want='["AUTOMERGE_APP_CLIENT_ID","AUTOMERGE_APP_PRIVATE_KEY"]'
+  local live='AUTOMERGE_APP_CLIENT_ID'
+
+  # Act
+  run secret_status "$want" "$live"
+
+  # Assert
+  [ "$status" -eq 0 ]
+  [ "$output" = "$(printf 'ok AUTOMERGE_APP_CLIENT_ID\nmissing AUTOMERGE_APP_PRIVATE_KEY')" ]
+}
+
+@test "every declared secret is missing when the repo has none" {
+  # Arrange: gh prints nothing, which reaches jq as one empty line
+  local want='["AUTOMERGE_APP_CLIENT_ID","AUTOMERGE_APP_PRIVATE_KEY"]'
+  local live=''
+
+  # Act
+  run secret_status "$want" "$live"
+
+  # Assert
+  [ "$status" -eq 0 ]
+  [ "$output" = "$(printf 'missing AUTOMERGE_APP_CLIENT_ID\nmissing AUTOMERGE_APP_PRIVATE_KEY')" ]
 }
