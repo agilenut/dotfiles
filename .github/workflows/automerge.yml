@@ -1,0 +1,42 @@
+# Turns on auto-merge for Dependabot's pull requests, so each merges once the
+# checks main requires pass.
+#
+# The App's client ID and key are stored only as Dependabot secrets, which a
+# run started by anyone but Dependabot can't read. GitHub runs this file as it
+# is on the pull request's branch, so someone who pushes to a Dependabot branch
+# could edit it, but their run still can't get an App token. The `if` skips
+# those runs, so they don't fail on the missing secrets.
+#
+# Auto-merge that is already on stays on after a push by someone with write
+# access, so turn it off before pushing a fix to a Dependabot branch.
+name: automerge
+
+on: pull_request
+
+permissions: {}
+
+jobs:
+  automerge:
+    if: >-
+      github.event.pull_request.user.login == 'dependabot[bot]'
+      && github.actor == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      # The merge happens as the App because every Dependabot pull request here
+      # edits workflow files, and GitHub refuses that merge unless the token
+      # has the Workflows permission, which `GITHUB_TOKEN` can't hold.
+      - name: Get App token
+        id: app-token
+        uses: actions/create-github-app-token@v3.4.0
+        with:
+          client-id: ${{ secrets.AUTOMERGE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.AUTOMERGE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-workflows: write
+
+      - name: Enable auto-merge
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: gh pr merge --auto --squash "$PR_URL"

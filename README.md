@@ -201,6 +201,26 @@ tag and the lockfile together. The repository requires SHA pinning, and GitHub
 counts a lockfile entry as pinned. So GitHub refuses to run a workflow that
 references actions by tag and isn't in the lockfile.
 
+Dependabot's pull requests merge themselves once the required checks pass. To
+stop one, close it. Before pushing your own fix to one, run
+`gh pr merge --disable-auto <number>`: auto-merge stays on after a push by
+someone with write access. `.github/workflows/automerge.yml` turns on
+auto-merge as the `agilenut-automerge` GitHub App. Every Dependabot pull
+request here edits files under `.github/workflows/`, and merging that needs the
+Workflows permission, which the App has and `GITHUB_TOKEN` can't hold.
+
+The App's client ID and private key are the `AUTOMERGE_APP_CLIENT_ID` and
+`AUTOMERGE_APP_PRIVATE_KEY` secrets, stored only as Dependabot secrets. If
+they're missing or the App isn't installed here, the `automerge` check fails
+on each Dependabot pull request, and the pull request waits to be merged by
+hand. To recreate them, install the App on this repository, then:
+
+```sh
+gh secret set AUTOMERGE_APP_CLIENT_ID --app dependabot --body "<client-id>"
+op read "op://<vault>/<item>/<key>.pem" \
+  | gh secret set AUTOMERGE_APP_PRIVATE_KEY --app dependabot
+```
+
 ## Development
 
 ### Repository Structure
