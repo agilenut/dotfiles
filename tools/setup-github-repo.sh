@@ -17,13 +17,16 @@ Without --check it sets every value without reading the current one, so
 re-running it puts back anything changed in the UI. Run --check first when a
 change in the UI might have been deliberate.
 
-Without --check it also exits 1 when drift remains that it can't fix: GitHub
-refused secret scanning, or a ruleset other than 'main' exists (the script
-never deletes one). Any other refused setting stops the run with gh's error.
+Without --check it also exits 1 when drift remains that it can't fix:
+  - GitHub refused secret scanning
+  - a ruleset other than 'main' exists (the script never deletes one)
+  - a Dependabot secret the automerge workflow needs is missing
+    (the script never stores a secret)
+Any other refused setting stops the run with gh's error.
 
 It configures agilenut/dotfiles and stops with an error when run from any
-other checkout. One setting cannot be scripted and is printed as a reminder
-at the end.
+other checkout. One setting has no API and is printed as a reminder at the
+end.
 
 Prerequisites:
   - gh CLI authenticated with admin rights on this repository
@@ -78,6 +81,10 @@ readonly REQUIRED_CHECKS=(lint commit-messages test)
 # app or token that can write check runs can report a passing one.
 readonly ACTIONS_APP_ID=15368
 
+# The Dependabot secrets that .github/workflows/automerge.yml reads. Without them,
+# Dependabot's pull requests stop merging themselves.
+readonly AUTOMERGE_SECRETS=(AUTOMERGE_APP_CLIENT_ID AUTOMERGE_APP_PRIVATE_KEY)
+
 # ── Reporting ────────────────────────────────────────────────────────────
 DRIFT=0
 ok() { printf '  ok      %s\n' "$1"; }
@@ -92,8 +99,8 @@ show_diff() {
 }
 is_404() { grep -q "HTTP 404" <<<"$1"; }
 
-# The folder holding setup-github-repo.jq, the jq filters --check uses to
-# compare the declared and live settings.
+# The folder holding setup-github-repo.jq, the jq filters that compare the
+# declared and live settings.
 JQ_LIB=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 readonly JQ_LIB
 
@@ -342,6 +349,30 @@ ruleset() {
   fi
 }
 
+# ── Automerge secrets ────────────────────────────────────────────────────
+# Checks the secrets exist, in both modes. It never stores them: storing a
+# secret needs its value, and this script takes no input. The README's CI
+# section says how to recreate them.
+check_automerge_secrets() {
+  echo "Dependabot secrets"
+
+  local want names report status name
+  want=$(printf '%s\n' "${AUTOMERGE_SECRETS[@]}" | jq -Rn '[inputs]')
+  names=$(gh api --method GET --paginate "repos/${REPO}/dependabot/secrets" \
+    -q '.secrets[].name' 2>&1) \
+    || error "Cannot read Dependabot secrets: ${names}"
+  report=$(jq -Rnr -L "$JQ_LIB" --argjson want "$want" \
+    'include "setup-github-repo"; secret_status($want)' <<<"$names")
+
+  while read -r status name; do
+    if [[ "$status" == ok ]]; then
+      ok "$name"
+    else
+      drifted "${name}: missing; store it with 'gh secret set ${name} --app dependabot' (see the README's CI section)"
+    fi
+  done <<<"$report"
+}
+
 # ── What this script cannot set ──────────────────────────────────────────
 print_manual_steps() {
   cat <<EOF
@@ -364,6 +395,7 @@ main() {
   configure_merge_settings
   configure_allowed_actions
   configure_ruleset
+  check_automerge_secrets
   print_manual_steps
 
   echo

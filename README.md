@@ -192,14 +192,14 @@ pull request, start the "Test Dotfiles" workflow by hand from the Actions tab.
 including the `main` ruleset with its required checks and the list of
 actions allowed to run. Re-running it puts back anything changed in the
 UI; `--check` compares the live settings with the declared ones and
-changes nothing. `--help` covers exit codes and the one setting it can't
-set.
+changes nothing. `--help` covers exit codes and the one setting that has no
+API.
 
 Each action is referenced by an exact version and pinned to a commit in
 `.github/workflows/actions.lock`, which CI verifies; Dependabot updates the
 tag and the lockfile together. The repository requires SHA pinning, and GitHub
 counts a lockfile entry as pinned. So GitHub refuses to run a workflow that
-references actions by tag and isn't in the lockfile.
+references an action by tag when the lockfile has no entry for it.
 
 Dependabot's pull requests merge themselves once the required checks pass. To
 stop one, close it. Before pushing your own fix to one, run
@@ -213,7 +213,8 @@ The App's client ID and private key are the `AUTOMERGE_APP_CLIENT_ID` and
 `AUTOMERGE_APP_PRIVATE_KEY` secrets, stored only as Dependabot secrets. If
 they're missing or the App isn't installed here, the `automerge` check fails
 on each Dependabot pull request, and the pull request waits to be merged by
-hand. To recreate them, install the App on this repository, then:
+hand. `tools/setup-github-repo.sh` reports a missing secret but never stores
+one. To recreate them, install the App on this repository, then:
 
 ```sh
 gh secret set AUTOMERGE_APP_CLIENT_ID --app dependabot --body "<client-id>"
