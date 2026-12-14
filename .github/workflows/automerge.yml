@@ -6,9 +6,6 @@
 # is on the pull request's branch, so someone who pushes to a Dependabot branch
 # could edit it, but their run still can't get an App token. The `if` skips
 # those runs, so they don't fail on the missing secrets.
-#
-# Auto-merge that is already on stays on after a push by someone with write
-# access, so turn it off before pushing a fix to a Dependabot branch.
 name: automerge
 
 on: pull_request
