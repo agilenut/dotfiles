@@ -27,6 +27,18 @@ test_environment_variables() {
   else
     fail "CLICOLOR not set to 1"
   fi
+
+  # Login shell, because brew shellenv in .zprofile is what exports FPATH.
+  local login_env
+  login_env=$(env -i HOME="$HOME" USER="$USER" TERM="${TERM:-xterm-256color}" PATH="$PATH" \
+    zsh -l -c 'command env' 2>/dev/null)
+  if command -v brew &>/dev/null && ! grep -q '^HOMEBREW_NO_ANALYTICS=1$' <<<"$login_env"; then
+    fail "login shell env lacks HOMEBREW_NO_ANALYTICS=1 (.zprofile didn't run?), so the FPATH check can't run"
+  elif grep -q '^FPATH=' <<<"$login_env"; then
+    fail "login shell exports FPATH (children inherit a versioned zsh functions dir)"
+  else
+    pass "login shell doesn't export FPATH"
+  fi
 }
 
 test_completion_system() {

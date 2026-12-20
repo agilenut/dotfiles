@@ -17,6 +17,12 @@ elif [ -x "/usr/local/bin/brew" ]; then
   eval "$(/usr/local/bin/brew shellenv)"
 fi
 
+# brew shellenv exports FPATH, which carries zsh's versioned Cellar functions
+# dir into long-lived children (the tmux server). After a zsh upgrade removes
+# that dir, every new shell they start fails to load compinit and add-zsh-hook.
+# Keep fpath for this shell only; children build their own default.
+typeset +x FPATH
+
 if command -v brew >/dev/null; then
   # Opt out of analytics
   # Learn more about what you are opting in to at
