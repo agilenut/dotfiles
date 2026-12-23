@@ -38,7 +38,7 @@ its pattern-wide flag, and the reason you write in its triage entry.
 ```json
 {
   "id": "R1",
-  "bucket": "auto-fix | auto-skip | needs-review | logged-polish",
+  "bucket": "auto-fix | auto-skip | needs-review | logged",
   "pattern_wide": "<true | false>",
   "reason": "<the triage reason>"
 }

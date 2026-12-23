@@ -7,16 +7,20 @@ user-invocable: true
 # Review Orchestrator
 
 Spawn reviewers on a change, verify each finding against the code, fix
-what is clearly right, skip the reviewers' mistakes, ask the user about
-the rest one finding at a time, and keep the reasoning in a triage file.
+what is clearly right, skip the reviewers' mistakes, put the rest to the
+user, and keep the reasoning in a triage file.
 
 The caller commits and pushes because this review recorded. When it
 records (Step 14), `review-gate` lets the reviewed tree be committed with
 no prompt to the user and counts it as reviewed when a push is checked,
 so a record must mean reviewers saw everything in that tree. Inside that
-limit, the review should fix what would break, take good suggestions
-rather than drop them, ask the user only when the call is theirs, and
-end: fixes that change behavior get another round, up to four.
+limit, the review should make every fix that is clearly right and worth
+what it leaves to maintain, leave the user only the calls that are
+theirs, and end: fixes that change behavior get another round, up to
+four. The user would rather answer at the PR than during the work, so a
+question waits for `/pr`'s list unless waiting costs more: the answer
+decides what the change is for, reshapes this run's other fixes, or is
+built on by later commits, or a break would be pushed before the list.
 
 The triage file is the audit trail. Every decision lands in it with its
 reasoning, so the user can check any call at the PR and a paused review
@@ -59,8 +63,6 @@ Explicit arg (first non-reviewer argument wins):
 - `branch` → branch mode (the branch review `/pr` runs): `<base>..HEAD`,
   everything the branch's first push sends
 - `pr` → PR mode: PR diff
-- `suggestions` → local mode for the suggestions commit that follows a
-  recorded review (Step 14 item 5)
 
 Default precedence (no arg):
 
@@ -208,7 +210,8 @@ _Read everything the orchestrator and reviewers need before spawning._
     exists)
 - **Prior triage** (for carry-over, Step 7): scan `.reviews/code/` for
   the most recent triage with frontmatter `branch:` matching current
-  branch.
+  branch, and collect the `## Logged` entries with a `PR-time:` line from
+  every triage file for the branch.
 
 ## Step 3: Spawn Reviewers
 
@@ -417,17 +420,23 @@ Each finding gets one bucket:
 
 - **auto-fix**: Step 10 applies it without asking.
 - **auto-skip**: no fix and no question; the entry says why.
-- **needs-review**: a question for the user (Step 9 for a foundational
-  one, else Step 12).
-- **logged polish** (rounds 2 to 4 only): the triage file's
-  `## Logged polish` section, with no fix and no question.
+- **needs-review**: the user's call. Its `When:` field (When to ask,
+  below) says whether this run asks it, `/pr`'s list asks it, or it is
+  only logged.
+- **logged**: no fix and no question in this run. In any round, a gap
+  the Logged criterion (Bucket criteria) says not to fix; in rounds 2 to
+  4, also polish the later-round sort sets aside.
 - **commit already made**: the triage file's `## Commit messages`
   section, for a finding on a commit already in history.
+
+The triage file's `## Logged` section holds the logged bucket and the
+needs-review findings this run doesn't ask.
 
 Take each finding through the sections below in order. A finding that one
 of the first three sections matches is settled there. Any other finding
 goes on to the bucket criteria, and the escalation rules can then
-override its bucket. The second-pass flags run last.
+override its bucket. The second-pass flags run next, and When to ask runs
+last.
 
 ### A commit already made
 
@@ -453,6 +462,15 @@ is a weak signal only.
   carry; decide the finding fresh. (`accepted (fix pending)` entries never
   reach this check: Step 12's pause handling applies them before
   reviewers re-run.)
+- **Decided at `/pr`'s list**: a finding that matches a `## Logged`
+  entry, in any of this branch's triage files, whose `PR-time:` line
+  leaves the code as it is → auto-skip with
+  `previously decided at /pr: <the answer>; reference: <triage path>`,
+  so the user isn't asked again. Answers that leave the code as it is:
+  leave it, drop, a follow-up issue, a PR follow-up, or taking a SKIP
+  recommendation. An answer that changes the code (a fold-in, pending
+  or committed) doesn't skip: the user asked for the change, so a
+  finding that still shows means it isn't done; decide it fresh.
 - **Superseded**: a finding a foundational fix made moot (Step 9) →
   auto-skip with `superseded by item #<N>`.
 - **Preferences match**: a rule in either `review-preferences.md` that
@@ -469,12 +487,13 @@ is a weak signal only.
 ### Later-round sort (rounds 2 to 4)
 
 A polish finding whose fix would change behavior (both terms are in
-Step 1, Rounds) goes to logged polish. Every fix that changes behavior
-makes another round due, so applying polish would keep the rounds from
-ending; logging it lets a round that finds nothing that would break still
-record, and Step 14 item 5 takes the polish worth taking. Every other
-finding goes on to the bucket criteria. Round 1 has no sort: its polish
-is bucketed like any finding.
+Step 1, Rounds) is logged. Every fix that changes behavior makes another
+round due, so applying polish would keep the rounds from ending; logging
+it lets a round that finds nothing that would break still record, and
+the user can still take it at `/pr`'s list, or from the final summary
+when no list is ahead. Every other finding goes on to
+the bucket criteria. Round 1 has no sort: its polish is bucketed like any
+finding.
 
 ### Bucket criteria
 
@@ -483,44 +502,61 @@ the two, or a new one that satisfies both, with the reason in the entry.
 Then bucket that fix. When neither fix is clearly right, the entry is
 needs-review with both fixes on its card.
 
+A fix is weighed by how clearly right it is and by what it leaves to
+maintain. Its **lasting complexity** is what stays in the code after it:
+new branches, rules, scripts, permissions, or other moving parts.
+Lasting complexity is set against how likely the problem is and how much
+harm it does. Adding complexity is not by itself a reason to ask: a
+guard against a likely, harmful break is worth its branch.
+
 **Auto-fix**, when all of these hold:
 
 - Verified yes
-- Mechanical (typo, missing import, single-line fix, missing test for a
-  path the diff introduced, closing an unfenced code block adjacent to
-  fenced ones in a touched file)
-- No behavior change beyond the fix's scope
-- No test rewriting
-- Doesn't substantively expand scope (small boyscouting is fine)
-- Fixes a gap from current work, or addresses a clear UX risk
-- Multi-file is fine if correct, aligned, and small in scope
+- Clearly right: a reasonable reviewer wouldn't dispute the fix. A fix
+  with more than one reasonable design, or one that reshapes much of the
+  change, isn't: the user decides it.
+- Within scope: it makes the change do what it set out to do, even when
+  that adds a guard, a branch, or a test. New scope adds behavior the
+  change didn't set out to do, or changes what the change is for. Small
+  boyscouting in touched files is within scope.
+- Worth what it leaves to maintain: the problem's likelihood and harm
+  clearly outweigh its lasting complexity
+- Doesn't rewrite an existing test
 
-_Examples:_ typo in error message; missing `using` directive; off-by-one
-in a comment; rename a misspelled local variable; small-boyscout
-markdown fix.
+_Examples:_ typo in error message; missing `using` directive; rename a
+misspelled local variable; a missing test for a path the diff added; a
+null check, with its test, where a new endpoint crashes on every request
+without the optional header.
 
 **Auto-skip**, when any of these holds:
 
 - Reviewer clearly wrong: `Verified: no`, either form (Step 6)
-- Diminishes the plan's goal with no alternative that preserves both
-- Large architectural, maintenance, or developer burden
-- Significantly more complexity for little gain
 
 _Examples:_ reviewer cites a nonexistent file:line; reviewer evaluates
 an artifact against criteria it isn't trying to address (e.g., critiques
 a focused comment for scope outside the comment's purpose; applies
 in-test framing to a hydration-time artifact whose job isn't temporal
-anchoring); rewrite unrelated module as async; adopt alternative library
-(multi-day spike).
+anchoring).
+
+**Logged**, when the fix's lasting complexity clearly outweighs how
+likely and how harmful the problem is. The entry names the gap left open
+and why it is left, so the user can still take the fix at `/pr`'s list,
+or from the final summary when no list is ahead.
+
+_Examples:_ a lock helper, a package, and a permission to stop a status
+line from showing a stale count for one refresh; adopting another
+library (a multi-day spike) to fix a rare edge case.
 
 **Needs-review**: everything else, such as:
 
-- Close tradeoffs
+- Close tradeoffs, including a close call between a fix's lasting
+  complexity and the problem it fixes
 - Diverts from the plan's approach
-- Scope outside planned work beyond boyscouting
+- New scope beyond boyscouting, including a fix that changes what the
+  change is for
 - Important contract changes (API shape differs from plan)
 - Reviewer found new information shifting the tradeoff
-- Diminishes the goal, but a viable alternative exists
+- Diminishes the goal, with or without an alternative that keeps it
 
 _Examples:_ `IEnumerable` vs `List` return-type tradeoff; API contract
 drift from plan endpoint table; `Result<T>` instead of throwing for one
@@ -609,6 +645,38 @@ approach"`. It changes the dialog order (Step 9 asks it before the
   Semantic patterns (no literal token): go by the reviewer's phrasing;
   "this pattern appears elsewhere" counts as pattern-wide.
 
+### When to ask (needs-review findings)
+
+Each needs-review finding gets a `When:` field with one value:
+
+- `ask-now`, when any of these holds; Steps 9 and 12 ask it in this run:
+  - the finding would change what the change is for, or diminish its
+    goal; that is the user's call
+  - later commits would build on the answer (a later plan step uses what
+    the finding would change), so waiting would mean redoing them
+  - it is flagged foundational (Second-pass flags)
+  - it would break something (Step 1, Rounds) and the next push comes
+    before `/pr`'s list: in any of the situations `log` names below, and
+    in local mode on a branch with an upstream
+    (`git rev-parse --abbrev-ref @{u}` succeeds), which `/pr` pushes as
+    soon as the commit is made
+- `hold`: every other one, when `/pr`'s list is still ahead, which
+  needs all of these:
+
+  - local mode
+  - no PR open for the branch (`gh pr view --json number` finds none)
+  - not the `fix/<branch>-ci` branch `/pr` opens after a post-merge CI
+    failure
+
+  `/pr` asks it before it opens the PR.
+
+- `log`: every other one in branch mode (the branch review `/pr` runs
+  after its list), PR mode, on that fix branch, or once the PR is open,
+  since no list is ahead.
+
+`hold` and `log` findings go to `## Logged` with your recommended answer.
+They get no fix and don't stop the round from recording.
+
 ## Step 8: Initialize Triage File
 
 _Create the audit file before any fix or question._
@@ -616,12 +684,14 @@ _Create the audit file before any fix or question._
 Write the triage file (Step 2) in the structure Step 13 shows, with:
 
 - Frontmatter: every field Step 13 lists for a round in progress
-- Summary: `pending: N-needs-review`, `fixed: 0`, `skipped: N-auto-skipped`
+- Summary: `pending: <N ask-now>`, `fixed: 0`,
+  `skipped: <N auto-skipped>`
 - Auto-skipped section: full entries
-- Needs-review section: full entries with `Status: pending` and their
-  foundational and pattern-wide flags
+- Needs-review section: the `ask-now` findings, full entries with
+  `Status: pending` and their foundational and pattern-wide flags
 - Auto-fixed section: empty
-- Logged polish section: full entries (omit when none)
+- Logged section: the logged findings and the `hold` and `log`
+  needs-review findings, full entries (omit when none)
 - Commit messages section: full entries (omit when none)
 - Salvage log: Step 4's buffered entries (empty if none)
 
@@ -634,7 +704,8 @@ auto-fix._
 
 A foundational finding's answer can change what the other fixes should
 be, so ask it before Step 10 applies anything. Print the Step 11 opening
-summary first. For each foundational finding, in severity order, present
+summary first. For each foundational needs-review finding, in severity
+order, present
 the Step 12 card with this addition:
 
 ```text
@@ -656,7 +727,7 @@ summary line before Step 10.
 
 ## Step 10: Apply Auto-Fixes
 
-_Apply mechanical fixes; verify each with a build or a targeted test._
+_Apply the auto-fixes; verify each with a build or a targeted test._
 
 1. **Resolve the verifier commands first**: build for non-test fixes,
    targeted test for test fixes. Take the first that applies:
@@ -667,7 +738,8 @@ _Apply mechanical fixes; verify each with a build or a targeted test._
       - `*.csproj` → `dotnet build -v quiet` /
         `dotnet test --filter <TestClass>`
       - `pyproject.toml` → no compile typically; `pytest <path>` for tests
-      - markdown-only diff → no build/test needed
+      - markdown-only diff → no build/test; the text-fix check below is
+        its verifier
    3. The repo's own checks, found the way the `pr` skill's
       Reference: Local Checks finds them
    4. None detected → ask, since a fix with no verifier is unchecked:
@@ -680,7 +752,16 @@ _Apply mechanical fixes; verify each with a build or a targeted test._
    - Apply it with `Edit` (the edit stays unstaged).
    - Move the finding into triage `## Auto-fixed` with
      `Status: fixed (auto)`.
-   - Run the matching verifier.
+   - Run the matching verifier. A text fix (docs, comments, skills,
+     prompts, commit messages) is checked before it is kept, as a build
+     checks code:
+     - Each fact the new text states is true. Check it against the
+       source: read the file, or run the command where that's allowed.
+     - The passage still fits the whole document and its purpose and
+       size, and it gives its reader what they need to act correctly,
+       and nothing more. A clearer principle or goal, or a cut, is
+       often the better fix. Add an edge case only when it's likely or
+       has actually happened.
    - On failure, finish the fix: the error usually shows what it missed
      (a caller not renamed, an import). If the change can't pass as
      written, make it work another way that keeps what was agreed, and
@@ -707,8 +788,9 @@ it is due.
 _Tell the user what the review already did and how many questions are
 coming, before the first one._
 
-`K` is the number of questions: foundational plus needs-review findings,
-plus any fix Step 10's failure rule turned into a question.
+`K` is the number of questions: the `ask-now` findings, foundational
+ones included, plus any fix Step 10's failure rule turned into a
+question.
 When `K` > 0, print this once, before the first question (Step 9 prints
 it when it runs first):
 
@@ -717,7 +799,8 @@ Fixed <a>, skipped <b>, <K> questions for you, out of <total> findings.
 ```
 
 `<a>` is the auto-fixes, `<b>` the auto-skips, and `<total>` is
-`<a> + <b> + <K>`; findings on commits already made aren't counted.
+`<a> + <b> + <K>`; findings on commits already made and `## Logged`
+entries aren't counted, and the final summary lists them.
 Before Step 10 has run, the fixes haven't happened yet, so say
 `Will fix <a>` instead of `Fixed <a>`.
 
@@ -728,11 +811,12 @@ only chat output for this run.
 
 _Ask every question in a row, then apply the chosen fixes in one pass._
 
-The user often switches to other sessions while one is busy, so each
-wait between questions sends them away and makes them find their place
-again. Answering a question moves straight to the next one; no fixes run
-between questions. Recording the answer in triage, and saving a
-preference the user chose, are fine.
+The questions are the `ask-now` findings and any fix Step 10's failure
+rule turned into a question. The user often switches to other sessions
+while one is busy, so each wait between questions sends them away and
+makes them find their place again. Answering a question moves straight
+to the next one; no fixes run between questions. Recording the answer
+in triage, and saving a preference the user chose, are fine.
 
 Order: critical → important → suggestions. Within each tier,
 pattern-wide findings first, most occurrences first. Foundational
@@ -879,7 +963,7 @@ _Recompute the summary counts; make sure the structure is complete._
 
 - Recompute the Summary counts.
 - Make sure the Salvage / failure log section is present (empty if none).
-- Every needs-review entry has a final `Status:`: no `pending` or
+- Every `## Needs-review` entry has a final `Status:`: no `pending` or
   `accepted (fix pending)` left, unless the user paused.
 
 Frontmatter, for a round in progress:
@@ -896,7 +980,6 @@ start-status: |
 round: <1 to 4>
 rerun-of: <the previous round's triage path, or null>
 reviewed-tree: <the tree round 1 reviewed (Step 1, Rounds)>
-suggestions-of: <triage path of the review whose suggestions this commit applies, or null>
 ---
 ```
 
@@ -921,7 +1004,7 @@ Sections (in order):
 Auto-fixed: <N>
 Auto-skipped: <N>
 Needs-review: <N> (pending: 0, accepted: 0, fixed: <x>, skipped: <y>)
-Logged polish: <N>
+Logged: <N> (held questions: <q>)
 Commit messages, not applied: <N>
 
 ## Auto-fixed
@@ -958,18 +1041,21 @@ Commit messages, not applied: <N>
 - Recommendation: <FIX | SKIP>
 - Foundational: <true | false>
 - Pattern-wide: <true | false; if true, N occurrences>
+- When: ask-now
 - Status: <fixed (user-confirmed) | fixed (user freeform) | skipped (user redirected: "...") | skipped (user accepted SKIP) | accepted (fix pending) | not applied (fix failed: <reason>) | pending | superseded by item #<N>>
 
 (... more entries ...)
 
-## Logged polish
+## Logged
 
 ### #<i> - [<Severity>] <file>:<line> (<reviewer>)
 
 - Claim: ...
 - Code reality: ...
 - Verified: <yes | unconfirmed> - <fact-check + premise-check>
-- Fix: <what the fix would change>
+- When: <hold | log; for a needs-review finding only>
+- Fix: <what the fix would change; for a held question, the question>
+- Recommendation: <the recommended answer, with its reason: for a needs-review finding, FIX | SKIP for a fix; for a logged finding, fold in | issue | drop>
 
 (... more entries; omit the section when there are none ...)
 
@@ -990,6 +1076,11 @@ Commit messages, not applied: <N>
 ```
 
 Number the entries continuously across all sections.
+
+`/pr` adds a `PR-time:` line to a `## Logged` entry when the user
+answers it or `/pr` lists it as a PR follow-up (the format is in `/pr`'s
+Logged list). Leave that line out when writing the entry, since `/pr`
+treats an entry that has one as answered.
 
 ## Step 14: End the Round + Final Summary
 
@@ -1065,9 +1156,8 @@ as the last chat output of the round._
      #<i> - <status>: <5-word user reason or descriptor>
      ...
    Fixes not applied (<N>/<total>): #<i> (<why the fix failed>), ...
-   Logged polish (<N>/<total>):
-     Worth doing next: #<i> (<one-line reason>), ...
-     Not taken: #<i> (<one-line reason>), ...
+   Logged (<N>/<total>): #<i> (<descriptor>), ...
+     Held for /pr: #<i> (<the question, in a few words>), ...
    Commit messages, not applied (<N>/<total>): #<i> (commit <hash>), ...
      Reworded messages are in the triage file; reword a commit only if
      you want to.
@@ -1097,12 +1187,15 @@ as the last chat output of the round._
 
    `Not recorded` means the review has ended without a record.
 
-   `Logged polish` lists rounds 2 to 4's logged polish, only when the
-   review records; with no record, it stays in the triage files. Put an
-   item under `Worth doing next` when you would have fixed it in round 1
-   without asking the user, and under `Not taken` otherwise, with a
-   reason the user would accept (`needs your call: <question>`,
-   `cost outweighs the gain: <why>`).
+   `Logged` names this round's `## Logged` entries; held questions go on
+   the `Held for /pr:` line, not the `Logged` line. The caller doesn't
+   act on them. Entries logged with no `/pr` list ahead (When to ask,
+   `log`) reach no list, so this summary is where the user sees them;
+   `/pr` also adds the branch review's entries to the PR body's
+   follow-ups. `Needs-review` counts the triage file's `## Needs-review`
+   section (the `ask-now` findings), and `Logged` counts its `## Logged`
+   section, held questions included; the triage Summary counts the same
+   way.
 
    When pre-commit changed code after the build, add:
 
@@ -1127,25 +1220,9 @@ as the last chat output of the round._
    ```
 
 5. **What the caller does next.** This skill doesn't commit. After a
-   `Recorded:` line, the caller, without asking:
-
-   1. Commits the recorded tree. Local mode:
-      `git commit -F <commit-msg.txt>` (Step 2). Other modes, when fixes
-      are staged: one commit on the reviewed HEAD, before any other
-      commit, with a heredoc `-m` message; the record covers a commit of
-      exactly that tree on that parent.
-   2. In local and PR mode, when the summary lists `Worth doing next`
-      items, applies them, runs `/review suggestions` on that change, and
-      commits it as one more commit per that review's own item 5. In
-      branch mode it lists the items for the user instead: a commit after
-      a branch review isn't covered by it, so a first push would need
-      that review again.
-
-   A `/review suggestions` run is a local-mode review like any other,
-   with `suggestions-of:` set to the triage file Step 2's prior-triage
-   scan finds, except that it puts every logged polish item under
-   `Not taken`. So at most one suggestions commit follows a recorded
-   review.
-
-   The caller pushes, when it was asked to, only after these commits:
-   each push prompts the user.
+   `Recorded:` line, the caller commits the recorded tree without asking.
+   Local mode: `git commit -F <commit-msg.txt>` (Step 2). Other modes,
+   when fixes are staged: one commit on the reviewed HEAD, before any
+   other commit, with a heredoc `-m` message; the record covers a commit
+   of exactly that tree on that parent. The caller pushes, when it was
+   asked to, only after that commit: each push prompts the user.

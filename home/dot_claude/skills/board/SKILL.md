@@ -228,16 +228,21 @@ line.
 
 ### File an issue
 
+- **Search first:**
+  `gh issue list --search "<key words>" --state open --limit 5`. Only when a
+  match could own the work, show it and ask whether it does. When one does,
+  add a comment to it describing the work, and use its number instead of
+  filing.
 - **Ask first** when the global rules say to.
 - **Body:** if the repo has `.github/ISSUE_TEMPLATE/`, read the template
   that fits, fill it in, and pass the result with `--body`. A Markdown
   template's sections are its headings and its labels are in front
   matter; a YAML form's sections are its field labels (GitHub renders each
   as `### <label>`) and its labels are in the top-level `labels:` key. Add
-  those labels with `--label`. `--template` only seeds an interactive editor. Make sure
-  the body has an acceptance-criteria checkbox section either way. No
-  template → `## Problem`, `## Acceptance criteria`, `## Related`. ACs
-  follow the global AC rules.
+  those labels with `--label`. `--template` only seeds an interactive
+  editor. Make sure the body has an acceptance-criteria checkbox section
+  either way. No template → `## Problem`, `## Acceptance criteria`,
+  `## Related`. ACs follow the global AC rules.
 - **Labels:** one type label (`bug`, `enhancement`, `security`,
   `documentation`, or `infrastructure`, whichever the repo has), plus any
   existing label that clearly applies (such as a label named for the
