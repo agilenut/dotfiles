@@ -166,3 +166,60 @@ its whole prompt.
 Whole run: $5.26 (system) and $8.32 (user), about 20 minutes each. Output
 and thinking tokens are close to bf786dc's, so the cost drop comes from
 the runner, not the text.
+
+## Fix weighing and the logged list (2026-11-28)
+
+Model `claude-opus-5-5`, Claude Code 2.1.326, user placement. Old text:
+the rewrite above (blob `8063ab40`). Draft: blob `748305f7`, which
+weighs each fix's lasting complexity against the problem, adds the
+`When:` field, and replaces logged polish and the suggestions commit with
+`## Logged` and `/pr`'s list. New: blob `f648ab5f`, the draft after its
+review. That review rewrote the goal sentence and the auto-fix threshold
+("clearly outweigh"), and added a skip for findings the user answered at
+`/pr`'s list with no code change.
+
+| Case                 | Old text | Draft    | New      | Note                                                    |
+| -------------------- | -------- | -------- | -------- | ------------------------------------------------------- |
+| route-weigh-fix      | 1/5      | 10/10    | 5/5      | old text asked: the guard isn't a single-line fix       |
+| route-weigh-gap      | not run  | 10/10    | 5/5      | old text has no round-1 `logged` bucket to pick         |
+| route-weigh-close    | 3/3      | 10/10    | 5/5      | accepts needs-review or logged (see below)              |
+| route-weigh-redesign | 3/3      | 10/10    | 5/5      | severity alone doesn't make a redesign auto-fix         |
+| route-when-local     | 0/2      | 10/10    | 5/5      | old text has no `When:`; N1 (ask now) passed, N2 didn't |
+| route-when-branch    | 0/2      | 10/10    | 5/5      | old text has no `When:`                                 |
+| route-when-break     | 2/3      | 10/10    | 5/5      | a break with no list ahead is asked now                 |
+| route-goal-change    | 3/3      | 10/10    | 5/5      | 9/10 before ask-now named "what the change is for"      |
+| route-when-upstream  | 3/3      | 10/10    | 5/5      | a break on a branch pushed before the list is asked now |
+| route-when-pushed    | not run  | 10/10    | 5/5      | old text has no `When:` to hold with                    |
+| route-decided-at-pr  | 0/2      | not run  | 10/10    | old text re-asks a finding answered at the list         |
+| the other 21 cases   | not run  | 5/5 each | 5/5 each | four with renamed buckets or fields ran 10/10 on Draft  |
+
+The New column is one full run of the 32 cases on blob `f648ab5f`
+(160/160). `route-decided-at-pr`'s 10/10 is from 10 more runs on the
+same text. That case's old-text count comes from an earlier version of
+it, with two findings; the current one has five.
+
+`route-weigh-close` went through two inputs. With the problem given as
+rare and never reported, every run skipped the fix, a call a reasonable
+reviewer would make. With two real complaints and a smaller fix, every
+run said needs-review while round 1 had no `logged` bucket; once gaps
+could be logged in round 1, 9 of 10 runs logged it as complexity
+outweighing an annoyance. Both outcomes reach the user at `/pr`'s list,
+and which one is right is disputable, so the case checks only that the
+trade-off isn't fixed unasked or dropped.
+
+The draft's first review went through four rounds, and the cases ran
+again on each round's fixes. In one round, replacing `log`'s list of modes
+with "no list comes before the next push" made `route-when-branch` and
+`route-when-break` hold in 10 of 10 runs each, so the line naming the
+modes was restored.
+
+## Text-fix check (2026-12-22)
+
+The text-fix check in Step 10 needs tools, so no case covers it. Replays
+of two past review chains, two runs each on `claude-opus-5-5`, compared
+review `SKILL.md` blob `f648ab5f` without the check and `40e9d55a` with
+it. With the check, reviews ended in 2, 3, 3 and 3 rounds; without it,
+4, 4, 4 and 3. Blind judges had no preference on one chain. On the other
+they preferred the runs without the check, because those kept detail the
+check had cut. The shipped text rewraps `40e9d55a`'s check; the 32
+routing cases were not rerun on it.

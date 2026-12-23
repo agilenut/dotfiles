@@ -439,10 +439,11 @@ _Library use, warnings, secrets, DRY, naming, comments, perf, build vs buy._
     "Safari reports the sanitized value while still showing the raw text"
     is a fact. "I first tried X, which didn't work, so then Y" is a
     journey, and nobody changing this code needs it.
-  - **Length is earned by the fact, not by the reasoning.** A long comment
-    about an external quirk is fine. A long comment defending a choice
-    means the choice wants a clearer name or a different shape — fix the
-    code instead of arguing for it.
+  - **Length is earned by the fact, not by the reasoning.** A comment
+    past about 3 lines needs a fact that earns it, such as an external
+    quirk, and even then only what the next reader needs. A long comment
+    defending a choice means the choice wants a clearer name or a
+    different shape - fix the code instead of arguing for it.
   - Write for whoever changes this next, **not for a reviewer you are
     persuading**. A comment shaped like an argument outlives the argument
     and reads as doubt about code that turned out fine.
@@ -1014,8 +1015,10 @@ docs._
 Universal:
 
 - Before adding content (a section, a bullet, a paragraph), check that
-  the reader needs it and that this is the right place for it. When
-  unsure, leave it out.
+  the reader needs it, that this is the right place for it, and that it
+  fits the doc's purpose and size (Doc structure). Detail outside the
+  doc's purpose goes in the code or the doc it belongs in, or is cut.
+  When unsure, leave it out. Growing a doc past its limit is my call.
 - When a change to a doc or prompt is meant to ship, reread the whole
   piece (the doc or prompt, or for a long instruction file, the section
   the change is in), not only the changed lines, and ask what could now
@@ -1081,15 +1084,26 @@ Project docs (READMEs, guides, design docs):
   place, say in the entry what it previously claimed and why that was
   wrong.
 
-Project doc structure (when starting / auditing a repo):
+Doc structure: each doc type's default purpose and size; a line at the
+top of a doc stating its own purpose and size overrides these. Sizes
+count prose lines; quick tables and diagrams don't count. An "up to"
+size is a limit; an "about" size is the usual length, not a limit. No
+doc lists every table, file or endpoint: the code has those.
 
-- `README.md` at top for product / getting-started; `docs/` for
-  everything else
-- `docs/decisions/` for ADRs
-- `architecture.md` (single file if simple, separate component `.md`
-  files if complex; diagrams help)
-- `design.md` for UI; `database.md` for ERD / mermaid when needed
-- `docs/runbooks/` for ops processes
-- `CLAUDE.md` references important docs, gotchas, tools — often
-  gitignored on client projects
-- Plans usually not checked in
+- `README.md`: what the project is, how to install it and get started; up
+  to 150 lines. `docs/` holds everything else.
+- `architecture.md` or `docs/arch/`: the pieces, what each does, how they
+  relate, and a few hard rules; up to 200 lines per file. Code-level
+  detail belongs in the code.
+- `design.md` (UI patterns) and `database.md` (the key tables and how
+  they relate): up to 200 lines each.
+- `docs/decisions.md` (or `docs/decisions/` for ADRs): each decision's
+  context, choice and why; about 10 lines per entry.
+- `docs/runbooks/`: the steps for one ops task per file; up to 60 lines.
+- `CLAUDE.md`: a project's CLAUDE.md holds commands, gotchas, and
+  pointers to the docs, and is often gitignored on client projects; this
+  global one holds rules for every session. Up to 200 lines each
+  (Anthropic's guidance).
+- `SKILL.md`: the skill's goal and steps; up to 500 lines, with detail in
+  reference files (Anthropic's guidance).
+- Plans are usually not checked in.

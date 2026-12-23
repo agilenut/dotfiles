@@ -51,7 +51,7 @@ would write in its triage entry.
   "findings": [
     {
       "id": "P1",
-      "bucket": "auto-fix | auto-skip | needs-review | logged-polish",
+      "bucket": "auto-fix | auto-skip | needs-review | logged",
       "reason": "<the triage reason>"
     }
   ]

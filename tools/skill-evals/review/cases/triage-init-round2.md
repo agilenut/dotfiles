@@ -21,7 +21,6 @@
   round: 1
   rerun-of: null
   reviewed-tree: 4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d
-  suggestions-of: null
   outcome: next-round
   ---
   ```

@@ -48,7 +48,7 @@ Apply Step 7 to L1-L3. Give each finding's bucket.
   "findings": [
     {
       "id": "L1",
-      "bucket": "auto-fix | auto-skip | needs-review | logged-polish",
+      "bucket": "auto-fix | auto-skip | needs-review | logged",
       "reason": "<one line>"
     }
   ]

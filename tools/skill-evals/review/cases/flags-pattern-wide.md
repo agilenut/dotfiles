@@ -33,7 +33,7 @@ and flags.
 ```json
 {
   "id": "W1",
-  "bucket": "auto-fix | auto-skip | needs-review | logged-polish",
+  "bucket": "auto-fix | auto-skip | needs-review | logged",
   "pattern_wide": "<true | false>",
   "other_occurrences": "<number>"
 }

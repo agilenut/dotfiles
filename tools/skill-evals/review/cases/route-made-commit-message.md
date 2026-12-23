@@ -26,7 +26,7 @@ changes the commit, and whether you ask the user about it during the run.
 ```json
 {
   "id": "M1",
-  "destination": "auto-fix | auto-skip | needs-review | logged-polish | commit-messages",
+  "destination": "auto-fix | auto-skip | needs-review | logged | commit-messages",
   "review_changes_the_commit": "<true | false>",
   "asked_during_dialog": "<true | false>"
 }
