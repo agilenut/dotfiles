@@ -228,6 +228,10 @@ line.
 
 ### File an issue
 
+- **Search first:**
+  `gh issue list --search "<key words>" --state open --limit 5`. Show any
+  matches and ask which owns the work, or none. When one does, comment the
+  work on it and use its number instead of filing.
 - **Ask first** when the global rules say to.
 - **Body:** if the repo has `.github/ISSUE_TEMPLATE/`, read the template
   that fits, fill it in, and pass the result with `--body`. A Markdown

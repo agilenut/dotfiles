@@ -91,8 +91,8 @@ follow-ups, and state detection.
     branch's commits: a run that stopped after the commit leaves the
     mark, so write that commit's hash instead of making it again.
   - one answered (b) among the other entries is a follow-up issue, filed
-    per the global `## Issues and board` rules; once filed, replace
-    `(pending)` with its number
+    with the `board` skill's "File an issue"; once it is filed or an
+    existing issue is used, replace `(pending)` with that issue's number
 
   After the last answer, finish the pending ones. Each fold-in commit
   re-runs state detection and comes back here, so the list finishes the
