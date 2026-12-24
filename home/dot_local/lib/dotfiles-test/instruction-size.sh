@@ -22,7 +22,7 @@ INSTRUCTION_RECORD_SIZE='^(0|[1-9][0-9]*)$'
 INSTRUCTION_HOME_KEY='~'
 
 # Ends every failure about a file's size or record.
-INSTRUCTION_LIMITS_POINTER="before changing a record, read the header of the dotfiles repo's home/dot_local/lib/dotfiles-test/instruction-limits.txt"
+INSTRUCTION_LIMITS_POINTER="before adding or changing a record, read the header of the dotfiles repo's home/dot_local/lib/dotfiles-test/instruction-limits.txt"
 
 # The covered files, one per line, as "<key> <path>". The key is how the
 # limits file names the file: ~/.claude/... for global files, <repo>/... for
@@ -129,7 +129,7 @@ instruction_size_problems() {
       continue
     fi
     if ! grep -qxF "$entry_key" <<<"$keys"; then
-      echo "$entry_key has a record but doesn't exist; $INSTRUCTION_LIMITS_POINTER"
+      echo "$entry_key has a record but isn't a covered file (or doesn't exist); $INSTRUCTION_LIMITS_POINTER"
     fi
   done <"$limits"
 }
@@ -235,7 +235,7 @@ test_instruction_size() {
   instruction_size_reset_fixture
   echo "100 ~/.claude/skills/gone/SKILL.md" >>"$fixture_limits"
   instruction_size_check_case "a record for a file that doesn't exist fails" \
-    "$INSTRUCTION_HOME_KEY/.claude/skills/gone/SKILL.md has a record but doesn't exist"
+    "$INSTRUCTION_HOME_KEY/.claude/skills/gone/SKILL.md has a record but isn't a covered file (or doesn't exist)"
 
   instruction_size_reset_fixture
   printf '20001\t~/.claude/skills/big/SKILL.md\n' >>"$fixture_limits"
