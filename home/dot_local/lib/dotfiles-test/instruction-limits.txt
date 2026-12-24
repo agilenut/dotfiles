@@ -2,14 +2,15 @@
 # file. Lists both CLAUDE.md files and each SKILL.md or agent file over the
 # default limit (INSTRUCTION_DEFAULT_LIMIT in instruction-size.sh).
 #
-# Raising a record, including recording a file's current size, is the user's
-# call: ask first. No approval is needed to lower a record to its file's new
-# size after a cut, to delete the record of a file that no longer exists, or
-# to keep the smaller of two records for one file.
+# Adding or raising a record is the user's call: ask first. No approval is
+# needed to lower a record to its file's new size after a cut, to delete the
+# record of a file that no longer exists, or to keep the smaller of two
+# records for one file.
 #
 # To change a record, edit the source copy in the dotfiles repo
 # (home/dot_local/lib/dotfiles-test/instruction-limits.txt), deploy it per
-# the dotfiles skill's Deploy step, and commit it with the change it records.
+# the dotfiles skill's Deploy step, and commit it with the change to the file
+# it records.
 62623 ~/.claude/CLAUDE.md
 12613 <repo>/.claude/CLAUDE.md
 24458 ~/.claude/skills/board/SKILL.md

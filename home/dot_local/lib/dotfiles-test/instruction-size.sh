@@ -8,12 +8,16 @@
 # only its recorded size. Sizes are bytes (`wc -c`). Recorded sizes and the
 # rules for changing them are in instruction-limits.txt next to this file.
 #
-# Global files are read where deployed (~/.claude, or
-# INSTRUCTION_SIZE_CLAUDE_DIR). The dotfiles repo's .claude/CLAUDE.md is read
-# from DOTFILES_REPO (set in CI, where `chezmoi source-path` isn't the repo),
-# else the parent of `chezmoi source-path`; not finding it fails.
+# Global files are read where deployed (~/.claude). The dotfiles repo's
+# .claude/CLAUDE.md is read from DOTFILES_REPO (set in CI, where
+# `chezmoi source-path` isn't the repo), else the parent of
+# `chezmoi source-path`; not finding it fails.
 
 INSTRUCTION_DEFAULT_LIMIT=15000
+
+# A record's size: digits only, with no leading zero (bash reads 0100 as
+# octal).
+INSTRUCTION_RECORD_SIZE='^(0|[1-9][0-9]*)$'
 
 # The limits file names global files by their ~/.claude path, unexpanded.
 INSTRUCTION_HOME_KEY='~'
@@ -55,15 +59,20 @@ instruction_size_problems() {
     echo "the dotfiles repo's .claude/CLAUDE.md not found (repo: '${repo}'); set DOTFILES_REPO to the dotfiles checkout"
   fi
 
-  # Each record needs a whole-number size, and no file gets two records.
+  # Each record needs a size (INSTRUCTION_RECORD_SIZE) and a file name, and no
+  # file gets two records.
   local entry_keys=""
   while read -r entry_size entry_key || [[ -n "$entry_size" ]]; do
     if [[ -z "$entry_size" || "$entry_size" == \#* ]]; then
       continue
     fi
+    if [[ -z "$entry_key" ]]; then
+      echo "a record ('$entry_size') names no file; $INSTRUCTION_LIMITS_POINTER"
+      continue
+    fi
     entry_keys+="$entry_key"$'\n'
-    if [[ ! "$entry_size" =~ ^[0-9]+$ ]]; then
-      echo "$entry_key has a record that isn't a whole number ('$entry_size'); $INSTRUCTION_LIMITS_POINTER"
+    if [[ ! "$entry_size" =~ $INSTRUCTION_RECORD_SIZE ]]; then
+      echo "$entry_key has a bad size ('$entry_size'): a size is digits with no leading zero; $INSTRUCTION_LIMITS_POINTER"
     fi
   done <"$limits"
   while read -r entry_key; do
@@ -85,7 +94,7 @@ instruction_size_problems() {
         break
       fi
     done <"$limits")"
-    if [[ -n "$record" && ! "$record" =~ ^[0-9]+$ ]]; then
+    if [[ -n "$record" && ! "$record" =~ $INSTRUCTION_RECORD_SIZE ]]; then
       continue
     fi
     case "$key" in
@@ -113,7 +122,7 @@ instruction_size_problems() {
   # missing above, so they aren't also reported as stale.
   keys="$(cut -d' ' -f1 <<<"$files")"
   while read -r entry_size entry_key || [[ -n "$entry_size" ]]; do
-    if [[ -z "$entry_size" || "$entry_size" == \#* ]]; then
+    if [[ -z "$entry_size" || "$entry_size" == \#* || -z "$entry_key" ]]; then
       continue
     fi
     if [[ $claude_found -eq 0 && "$entry_key" == "$INSTRUCTION_HOME_KEY/"* ]] \
@@ -146,23 +155,23 @@ test_instruction_size() {
   fixture_limits="$tmp/limits.txt"
 
   # Writes a file of exactly $2 bytes.
-  write_bytes() { head -c "$2" /dev/zero | tr '\0' 'x' >"$1"; }
+  instruction_size_write_bytes() { head -c "$2" /dev/zero | tr '\0' 'x' >"$1"; }
 
   # Resets the fixture to files within their limits.
-  reset_fixture() {
+  instruction_size_reset_fixture() {
     rm -f "$claude"/skills/*/SKILL.md "$claude"/agents/*.md
-    write_bytes "$claude/CLAUDE.md" 100
-    write_bytes "$repo/.claude/CLAUDE.md" 100
-    write_bytes "$claude/skills/small/SKILL.md" 100
-    write_bytes "$claude/skills/big/SKILL.md" 20000
-    write_bytes "$claude/agents/a.md" 100
+    instruction_size_write_bytes "$claude/CLAUDE.md" 100
+    instruction_size_write_bytes "$repo/.claude/CLAUDE.md" 100
+    instruction_size_write_bytes "$claude/skills/small/SKILL.md" 100
+    instruction_size_write_bytes "$claude/skills/big/SKILL.md" 20000
+    instruction_size_write_bytes "$claude/agents/a.md" 100
     printf '%s\n' "# comment" "100 ~/.claude/CLAUDE.md" \
       "100 <repo>/.claude/CLAUDE.md" "20000 ~/.claude/skills/big/SKILL.md" \
       >"$fixture_limits"
   }
 
   # Removes the fixture limits file's lines that contain $1.
-  drop_record() {
+  instruction_size_drop_record() {
     grep -vF "$1" "$fixture_limits" >"$tmp/l"
     mv "$tmp/l" "$fixture_limits"
   }
@@ -170,7 +179,7 @@ test_instruction_size() {
   # Runs the check on the fixture. $1 describes the case; $2 is text the
   # output must contain, or empty when the case must pass; $3 overrides the
   # repo path (pass "" for no repo); $4 is text the output must not contain.
-  check_case() {
+  instruction_size_check_case() {
     local desc="$1" want="$2" repo_arg="${3-$repo}" unwanted="${4-}"
     out="$(instruction_size_problems "$claude" "$repo_arg" "$fixture_limits")"
     if { [[ -z "$want" && -z "$out" ]] || [[ -n "$want" && "$out" == *"$want"* ]]; } \
@@ -181,57 +190,57 @@ test_instruction_size() {
     fi
   }
 
-  reset_fixture
-  check_case "files within their limits pass" ""
+  instruction_size_reset_fixture
+  instruction_size_check_case "files within their limits pass" ""
 
-  write_bytes "$claude/skills/small/SKILL.md" 14999
-  check_case "a skill under the default limit passes after growing" ""
+  instruction_size_write_bytes "$claude/skills/small/SKILL.md" 14999
+  instruction_size_check_case "a skill under the default limit passes after growing" ""
 
-  write_bytes "$claude/agents/a.md" 15001
-  check_case "an agent over the default limit with no record fails" \
+  instruction_size_write_bytes "$claude/agents/a.md" 15001
+  instruction_size_check_case "an agent over the default limit with no record fails" \
     "$INSTRUCTION_HOME_KEY/.claude/agents/a.md is 15001 bytes, over its limit of 15000"
 
-  reset_fixture
+  instruction_size_reset_fixture
   echo "500 ~/.claude/skills/small/SKILL.md" >>"$fixture_limits"
-  write_bytes "$claude/skills/small/SKILL.md" 14000
-  check_case "a skill recorded below the default limit gets the default limit" ""
+  instruction_size_write_bytes "$claude/skills/small/SKILL.md" 14000
+  instruction_size_check_case "a skill recorded below the default limit gets the default limit" ""
 
-  reset_fixture
-  write_bytes "$claude/skills/big/SKILL.md" 20001
-  check_case "a recorded skill that grows fails, pointing to the limits file's header" \
+  instruction_size_reset_fixture
+  instruction_size_write_bytes "$claude/skills/big/SKILL.md" 20001
+  instruction_size_check_case "a recorded skill that grows fails, pointing to the limits file's header" \
     "is 20001 bytes, over its limit of 20000; $INSTRUCTION_LIMITS_POINTER"
 
-  reset_fixture
-  write_bytes "$claude/skills/big/SKILL.md" 19000
-  check_case "a recorded skill that shrinks passes" ""
+  instruction_size_reset_fixture
+  instruction_size_write_bytes "$claude/skills/big/SKILL.md" 19000
+  instruction_size_check_case "a recorded skill that shrinks passes" ""
 
-  reset_fixture
+  instruction_size_reset_fixture
   printf '%s' "$(cat "$fixture_limits")" >"$tmp/l" && mv "$tmp/l" "$fixture_limits"
-  check_case "a last record with no trailing newline still counts" ""
+  instruction_size_check_case "a last record with no trailing newline still counts" ""
 
-  reset_fixture
-  write_bytes "$repo/.claude/CLAUDE.md" 101
-  check_case "the repo CLAUDE.md growing past its record fails" \
+  instruction_size_reset_fixture
+  instruction_size_write_bytes "$repo/.claude/CLAUDE.md" 101
+  instruction_size_check_case "the repo CLAUDE.md growing past its record fails" \
     "<repo>/.claude/CLAUDE.md is 101 bytes, over its limit of 100"
 
-  reset_fixture
-  drop_record "<repo>"
-  check_case "the repo CLAUDE.md with no record fails" \
+  instruction_size_reset_fixture
+  instruction_size_drop_record "<repo>"
+  instruction_size_check_case "the repo CLAUDE.md with no record fails" \
     "<repo>/.claude/CLAUDE.md (100 bytes) has no record"
 
-  reset_fixture
-  drop_record " ~/.claude/CLAUDE.md"
-  check_case "the global CLAUDE.md with no record fails" \
+  instruction_size_reset_fixture
+  instruction_size_drop_record " ~/.claude/CLAUDE.md"
+  instruction_size_check_case "the global CLAUDE.md with no record fails" \
     "$INSTRUCTION_HOME_KEY/.claude/CLAUDE.md (100 bytes) has no record"
 
-  reset_fixture
+  instruction_size_reset_fixture
   echo "100 ~/.claude/skills/gone/SKILL.md" >>"$fixture_limits"
-  check_case "a record for a file that doesn't exist fails" \
+  instruction_size_check_case "a record for a file that doesn't exist fails" \
     "$INSTRUCTION_HOME_KEY/.claude/skills/gone/SKILL.md has a record but doesn't exist"
 
-  reset_fixture
+  instruction_size_reset_fixture
   printf '20001\t~/.claude/skills/big/SKILL.md\n' >>"$fixture_limits"
-  check_case "a file named twice in the limits file fails" \
+  instruction_size_check_case "a file named twice in the limits file fails" \
     "$INSTRUCTION_HOME_KEY/.claude/skills/big/SKILL.md has more than one record"
   if [[ $(grep -c "more than one record" <<<"$out") -eq 1 ]]; then
     pass "a file named twice is reported once"
@@ -239,36 +248,46 @@ test_instruction_size() {
     fail "a file named twice is reported once (got: '${out}')"
   fi
 
-  reset_fixture
+  instruction_size_reset_fixture
   echo "# 100 ~/.claude/CLAUDE.md" >>"$fixture_limits"
-  check_case "a comment naming a recorded file isn't a duplicate" ""
+  instruction_size_check_case "a comment naming a recorded file isn't a duplicate" ""
 
-  reset_fixture
+  instruction_size_reset_fixture
   printf '%s\n' "# ~/.claude/skills/big/SKILL.md" "$(cat "$fixture_limits")" >"$tmp/l"
   mv "$tmp/l" "$fixture_limits"
-  write_bytes "$claude/skills/big/SKILL.md" 20001
-  check_case "a comment line naming a file, placed before its record, doesn't hide growth" \
+  instruction_size_write_bytes "$claude/skills/big/SKILL.md" 20001
+  instruction_size_check_case "a comment line naming a file, placed before its record, doesn't hide growth" \
     "skills/big/SKILL.md is 20001 bytes, over its limit of 20000"
 
-  reset_fixture
+  instruction_size_reset_fixture
   echo "lots ~/.claude/agents/a.md" >>"$fixture_limits"
-  check_case "a size that isn't a whole number fails" \
-    "$INSTRUCTION_HOME_KEY/.claude/agents/a.md has a record that isn't a whole number"
+  instruction_size_check_case "a size that isn't digits fails" \
+    "$INSTRUCTION_HOME_KEY/.claude/agents/a.md has a bad size ('lots')"
 
-  reset_fixture
-  check_case "no repo found fails, without calling its record stale" \
+  instruction_size_reset_fixture
+  echo "0100 ~/.claude/agents/a.md" >>"$fixture_limits"
+  instruction_size_check_case "a size with a leading zero fails" \
+    "$INSTRUCTION_HOME_KEY/.claude/agents/a.md has a bad size ('0100')"
+
+  instruction_size_reset_fixture
+  echo "100" >>"$fixture_limits"
+  instruction_size_check_case "a record with no file name fails" \
+    "a record ('100') names no file" "$repo" "doesn't exist"
+
+  instruction_size_reset_fixture
+  instruction_size_check_case "no repo found fails, without calling its record stale" \
     ".claude/CLAUDE.md not found" "" "doesn't exist"
 
-  reset_fixture
+  instruction_size_reset_fixture
   rm "$claude/CLAUDE.md"
-  check_case "global files not deployed fails, without calling records stale" \
+  instruction_size_check_case "global files not deployed fails, without calling records stale" \
     "global instruction files not deployed" "$repo" "doesn't exist"
 
   rm -rf "$tmp"
 
   # The real files. chezmoi deploys ~/.claude only on macOS, so elsewhere
   # there is nothing to check.
-  local claude_dir="${INSTRUCTION_SIZE_CLAUDE_DIR:-$HOME/.claude}"
+  local claude_dir="$HOME/.claude"
   if [[ ! -f "$claude_dir/CLAUDE.md" && "$(uname)" != "Darwin" ]]; then
     skip "Claude config isn't deployed on this OS"
     return
