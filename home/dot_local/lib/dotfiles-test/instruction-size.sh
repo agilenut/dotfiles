@@ -9,9 +9,8 @@
 # rules for changing them are in instruction-limits.txt next to this file.
 #
 # Global files are read where deployed (~/.claude). The dotfiles repo's
-# .claude/CLAUDE.md is read from DOTFILES_REPO (set in CI, where
-# `chezmoi source-path` isn't the repo), else the parent of
-# `chezmoi source-path`; not finding it fails.
+# .claude/CLAUDE.md is read from the repo dotfiles_repo finds; not finding it
+# fails.
 
 INSTRUCTION_DEFAULT_LIMIT=15000
 
@@ -292,12 +291,8 @@ test_instruction_size() {
     skip "Claude config isn't deployed on this OS"
     return
   fi
-  local real_repo src problem
-  real_repo="${DOTFILES_REPO:-}"
-  if [[ -z "$real_repo" ]] && src="$(chezmoi source-path 2>/dev/null)"; then
-    real_repo="$(dirname "$src")"
-  fi
-  out="$(instruction_size_problems "$claude_dir" "$real_repo" "$limits")"
+  local problem
+  out="$(instruction_size_problems "$claude_dir" "$(dotfiles_repo)" "$limits")"
   if [[ -z "$out" ]]; then
     pass "instruction files are within their size limits"
   else

@@ -121,6 +121,19 @@ clear_zcompdump() {
   fi
 }
 
+# Prints the dotfiles repo checkout: DOTFILES_REPO (set in CI, where
+# `chezmoi source-path` isn't the repo), else the parent of
+# `chezmoi source-path`. Prints nothing when DOTFILES_REPO is unset and
+# `chezmoi source-path` gives no path.
+dotfiles_repo() {
+  local src
+  if [[ -n "${DOTFILES_REPO:-}" ]]; then
+    echo "$DOTFILES_REPO"
+  elif src="$(chezmoi source-path 2>/dev/null)" && [[ -n "$src" ]]; then
+    dirname "$src"
+  fi
+}
+
 # Check if output contains ANSI escape sequences
 has_ansi_codes() {
   local output="$1"
