@@ -107,4 +107,6 @@ jobs:
 
       - name: Run tests
         shell: zsh -i {0}
+        env:
+          DOTFILES_REPO: ${{ github.workspace }}
         run: ~/.local/bin/dotfiles-test --auto-only
