@@ -15,11 +15,8 @@
 #
 # Checks 1-2 read the DEPLOYED outputs (~/.config), so they run everywhere a
 # machine has applied — locally and in CI (which runs `init --apply` first).
-# Check 3 needs the repo source (palette + templates), findable via chezmoi
-# source-path; where it isn't (CI passes chezmoi `--source` as a flag, so
-# source-path returns the empty default), it's silently omitted — check 2's
-# deployed-output scan already guards completeness. No check calls skip(), since
-# the runner exits non-zero on any skip.
+# Check 3 needs the repo source (palette + templates), and fails when it can't
+# find it. No check calls skip(), since the runner exits non-zero on any skip.
 test_theme_palette() {
   section "Theme Palette"
 
@@ -75,28 +72,32 @@ test_theme_palette() {
     pass "no generated theme output has a missing-key placeholder"
   fi
 
-  # 3. (where the repo source is available) Every key the templates reference is
-  #    defined for every theme. Derive the key list from the templates so it
-  #    can't drift from what they consume, then render each for every theme; a
-  #    missing key renders "<no value>". Omitted where source-path isn't the repo.
-  local src repo keys tmpl out
-  if src="$(chezmoi source-path 2>/dev/null)" && repo="$(dirname "$src")" \
-    && [[ -d "$repo/themes/templates" ]]; then
-    keys="$(grep -rhoE '\$t\.(ansi|syntax|ui)\.[a-z_]+' "$repo/themes/templates" 2>/dev/null \
-      | sed -E 's/^\$t\.//' | sort -u)"
-    if [[ -z $keys ]]; then
-      fail "no \$t.<layer>.<key> references found in $repo/themes/templates"
-    else
-      tmpl='{{ range (include "../themes/palette.toml" | fromToml).themes }}'
-      while IFS= read -r k; do [[ -n $k ]] && tmpl+="{{ .$k }}"; done <<<"$keys"
-      tmpl+='{{ end }}'
-      if ! out="$(chezmoi execute-template "$tmpl" 2>&1)"; then
-        fail "palette completeness template error: ${out}"
-      elif printf '%s' "$out" | grep -q '<no value>'; then
-        fail "a theme is missing a key the templates reference (<no value> rendered)"
-      else
-        pass "every template-referenced ansi/syntax/ui key is defined for all themes"
-      fi
-    fi
+  # 3. Every key the templates reference is defined for every theme. Derive
+  #    the key list from the templates so it can't drift from what they
+  #    consume, then render each for every theme; a missing key renders
+  #    "<no value>". Reads the repo source, found by dotfiles_repo.
+  local repo keys tmpl out
+  repo="$(dotfiles_repo)"
+  if [[ -z "$repo" || ! -d "$repo/themes/templates" ]]; then
+    fail "palette completeness: no themes/templates under '${repo}'; set DOTFILES_REPO to the dotfiles checkout"
+    return
+  fi
+  keys="$(grep -rhoE '\$t\.(ansi|syntax|ui)\.[a-z_]+' "$repo/themes/templates" 2>/dev/null \
+    | sed -E 's/^\$t\.//' | sort -u)"
+  if [[ -z $keys ]]; then
+    fail "no \$t.<layer>.<key> references found in $repo/themes/templates"
+    return
+  fi
+  tmpl='{{ range (include "../themes/palette.toml" | fromToml).themes }}'
+  while IFS= read -r k; do [[ -n $k ]] && tmpl+="{{ .$k }}"; done <<<"$keys"
+  tmpl+='{{ end }}'
+  # -S: the include path is relative to the source directory, which CI's chezmoi
+  # has no config for.
+  if ! out="$(chezmoi -S "$repo/home" execute-template "$tmpl" 2>&1)"; then
+    fail "palette completeness template error: ${out}"
+  elif printf '%s' "$out" | grep -q '<no value>'; then
+    fail "a theme is missing a key the templates reference (<no value> rendered)"
+  else
+    pass "every template-referenced ansi/syntax/ui key is defined for all themes"
   fi
 }
