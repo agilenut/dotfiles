@@ -33,7 +33,7 @@ skill=$1
 suite=${2%/}
 shift 2
 runs=3
-model=claude-opus-5-5
+model=claude-opus-5-6
 check_only=false
 safe_mode=()
 placement=user
