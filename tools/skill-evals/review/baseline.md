@@ -223,3 +223,21 @@ it. With the check, reviews ended in 2, 3, 3 and 3 rounds; without it,
 they preferred the runs without the check, because those kept detail the
 check had cut. The shipped text rewraps `40e9d55a`'s check; the 32
 routing cases were not rerun on it.
+
+## Opus 5.6 baseline (2026-12-31)
+
+Runs of review `SKILL.md` blob `8e79c5bf` on `claude-opus-5-6` (confirmed
+in each response's `modelUsage`), with Claude Code 2.1.352 and global
+CLAUDE.md blob `f4172ce7`, both read from the run's `run-info.txt`.
+Default effort, user placement, 3 runs per case. The next routing rewrite
+is compared against these counts. Earlier counts are on older skill texts
+and `claude-opus-5-5`, so a difference from them could come from either
+the model or the text.
+
+All 26 other cases passed 3/3. Six cases were not run: route-when-branch,
+route-when-break, route-when-local, route-when-pushed, route-when-upstream
+and route-decided-at-pr. They test `/pr`'s list, which the next rewrite
+removes, so their counts would never be compared. The `pr/` suite was not
+rerun for the same reason. The 78 runs cost $11.05: about $0.38 for each
+case's first run, which writes the prompt cache, and $0.01 to $0.04 for
+each of its other two runs, which read it.
