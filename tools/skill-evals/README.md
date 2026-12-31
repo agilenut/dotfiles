@@ -71,9 +71,14 @@ bash tools/skill-evals/run.sh <skill file> tools/skill-evals/review --check
 the failed checks, then the total cost, and exits 1 if any run failed.
 Everything it saw is in
 `tools/skill-evals/.runs/<suite>-<placement>-<timestamp>-<suffix>/`:
-the skill text it used, `summary.tsv` (result, cost, time to first token,
-tokens), for each case the prompt, and for each run the raw response, the
-extracted answer, and its failures.
+
+- the skill text it used
+- `run-info.txt`: the model, the Claude Code version, and the
+  `git hash-object` of the global CLAUDE.md the runs loaded (or a note that
+  `--safe-mode` loaded none)
+- `summary.tsv`: result, cost, time to first token, tokens
+- for each case, the prompt
+- for each run, the raw response, the extracted answer, and its failures
 
 A case that doesn't pass every run doesn't pass. Run it more times to see
 whether the case or the skill text is at fault before changing either.

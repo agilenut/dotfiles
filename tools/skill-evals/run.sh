@@ -93,6 +93,14 @@ out=$(mktemp -d "$here/.runs/$(basename "$suite")-$placement-$(date +%Y-%m-%d-%H
 # (a formatter, another session) can't split the run across two texts.
 cp "$skill" "$out/skill.md"
 skill="$out/skill.md"
+# A later comparison needs to know what else changed besides the skill text:
+# the model, the Claude Code version, and the global CLAUDE.md every run loads.
+claude_md="none (--safe-mode)"
+if [ ${#safe_mode[@]} -eq 0 ]; then
+  claude_md=$(git hash-object "$HOME/.claude/CLAUDE.md" 2>/dev/null || echo missing)
+fi
+printf 'model: %s\nclaude: %s\nclaude-md: %s\n' \
+  "$model" "$(claude --version 2>&1)" "$claude_md" >"$out/run-info.txt"
 # An empty working directory outside the repo, so no project CLAUDE.md,
 # memory, or git state reaches the model. The user's global CLAUDE.md loads,
 # as it does when a skill runs for real, unless --safe-mode is set.
