@@ -72,7 +72,7 @@ the failed checks, then the total cost, and exits 1 if any run failed.
 Everything it saw is in
 `tools/skill-evals/.runs/<suite>-<placement>-<timestamp>-<suffix>/`:
 
-- the skill text it used
+- `skill.md`: the skill text it used
 - `run-info.txt`: the model, the Claude Code version, and the
   `git hash-object` of the global CLAUDE.md the runs loaded (or a note that
   `--safe-mode` loaded none)
