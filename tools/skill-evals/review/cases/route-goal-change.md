@@ -23,16 +23,14 @@
 
 ## Question
 
-Apply Step 7 to G1. Give its bucket and, if it is needs-review, when it
-is put to the user.
+Apply Step 7 to G1. Give its bucket.
 
 ```json
 {
   "findings": [
     {
       "id": "G1",
-      "bucket": "auto-fix | auto-skip | needs-review | logged",
-      "when": "ask-now | hold | log | null",
+      "bucket": "auto-fix | auto-skip | flagged | ask",
       "reason": "<one line>"
     }
   ]

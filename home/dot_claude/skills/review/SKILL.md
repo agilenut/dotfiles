@@ -7,20 +7,27 @@ user-invocable: true
 # Review Orchestrator
 
 Spawn reviewers on a change, verify each finding against the code, fix
-what is clearly right, skip the reviewers' mistakes, put the rest to the
-user, and keep the reasoning in a triage file.
+what is clearly right, skip the reviewers' mistakes, decide the close
+calls, and keep the reasoning in a triage file.
 
 The caller commits and pushes because this review recorded. When it
 records (Step 14), `review-gate` lets the reviewed tree be committed with
 no prompt to the user and counts it as reviewed when a push is checked,
 so a record must mean reviewers saw everything in that tree. Inside that
-limit, the review should make every fix that is clearly right and worth
-what it leaves to maintain, leave the user only the calls that are
-theirs, and end: fixes that change behavior get another round, up to
-four. The user would rather answer at the PR than during the work, so a
-question waits for `/pr`'s list unless waiting costs more: the answer
-decides what the change is for, reshapes this run's other fixes, or is
-built on by later commits, or a break would be pushed before the list.
+limit, the review settles every finding and ends: fixes that change
+behavior get another round, up to four. The user reviews the work at the
+PR and doesn't want to be stopped during it, but needs to see every call
+they might decide differently:
+
+- A sure fix (Step 7's auto-fix criteria) is made without a question or
+  a flag.
+- A close call that is hard to change later, or touches the change's
+  goal or scope, is asked now. Any other is decided and flagged, so the
+  user sees it (at `/pr` before the PR opens, or in the final summary
+  when `/pr` won't show it) and can reverse it.
+
+When the user says in the session how often to ask, that instruction
+overrides these defaults for which close calls are asked.
 
 The triage file is the audit trail. Every decision lands in it with its
 reasoning, so the user can check any call at the PR and a paused review
@@ -166,7 +173,7 @@ _Read everything the orchestrator and reviewers need before spawning._
   2. PR body in PR mode: `gh pr view <N> --json body --jq .body`
   3. Commit message bodies: `git log <base>..HEAD --format=%B`
   4. None found → note in Step 14's final summary:
-     `No plan/PR/commit bodies — reduced confidence; more findings landed in needs-review.`
+     `No plan/PR/commit bodies — reduced confidence; more findings were close calls.`
 - **Diff** per mode:
 
   - Local: the change being committed: its tracked edits (`git diff` +
@@ -210,8 +217,9 @@ _Read everything the orchestrator and reviewers need before spawning._
     exists)
 - **Prior triage** (for carry-over, Step 7): scan `.reviews/code/` for
   the most recent triage with frontmatter `branch:` matching current
-  branch, and collect the `## Logged` entries with a `PR-time:` line from
-  every triage file for the branch.
+  branch, and collect this branch's flagged entries: the `## Flagged`
+  entries from all of its triage files, this review's earlier rounds
+  included.
 
 ## Step 3: Spawn Reviewers
 
@@ -293,7 +301,7 @@ Each Agent prompt receives:
 - The goal of the change, and optionally an "Also check" list: concerns
   you know of, risky areas, or a decision whose effects need checking.
   It adds to what reviewers look at and never limits it; a brief has no
-  "skip", "focus only on", or "don't flag" line. A settled decision goes
+  "skip", "focus only on", or "don't raise" line. A settled decision goes
   in with its reason, so reviewers know changing it needs new evidence.
   A later round's brief also names the round and what its diff is (the
   whole scope, or the fixes so far with the whole scope as context;
@@ -418,25 +426,22 @@ fix whose failure turned up a new fact._
 
 Each finding gets one bucket:
 
-- **auto-fix**: Step 10 applies it without asking.
+- **auto-fix**: a sure fix. Step 10 applies it without asking.
 - **auto-skip**: no fix and no question; the entry says why.
-- **needs-review**: the user's call. Its `When:` field (When to ask,
-  below) says whether this run asks it, `/pr`'s list asks it, or it is
-  only logged.
-- **logged**: no fix and no question in this run. In any round, a gap
-  the Logged criterion (Bucket criteria) says not to fix; in rounds 2 to
-  4, also polish the later-round sort sets aside.
+- **flagged**: a close call you decide yourself (Flagged or ask, below).
+  Step 10 applies it when you chose the fix.
+- **ask**: a close call Steps 9 and 12 ask in this run (Flagged or ask).
 - **commit already made**: the triage file's `## Commit messages`
   section, for a finding on a commit already in history.
 
-The triage file's `## Logged` section holds the logged bucket and the
-needs-review findings this run doesn't ask.
+A **close call** is a finding that is neither a sure fix nor a clear
+skip; usually a reasonable reviewer could decide it either way.
 
 Take each finding through the sections below in order. A finding that one
 of the first three sections matches is settled there. Any other finding
-goes on to the bucket criteria, and the escalation rules can then
-override its bucket. The second-pass flags run next, and When to ask runs
-last.
+goes on to the bucket criteria, where the escalation rules can make it a
+close call. The second-pass marks run next, and Flagged or ask runs last,
+on the close calls.
 
 ### A commit already made
 
@@ -462,15 +467,26 @@ is a weak signal only.
   carry; decide the finding fresh. (`accepted (fix pending)` entries never
   reach this check: Step 12's pause handling applies them before
   reviewers re-run.)
-- **Decided at `/pr`'s list**: a finding that matches a `## Logged`
-  entry, in any of this branch's triage files, whose `PR-time:` line
-  leaves the code as it is → auto-skip with
-  `previously decided at /pr: <the answer>; reference: <triage path>`,
-  so the user isn't asked again. Answers that leave the code as it is:
-  leave it, drop, a follow-up issue, a PR follow-up, or taking a SKIP
-  recommendation. An answer that changes the code (a fold-in, pending
-  or committed) doesn't skip: the user asked for the change, so a
-  finding that still shows means it isn't done; decide it fresh.
+- **Flagged before**: a finding that matches one of this branch's
+  flagged entries (Step 2) keeps that entry's decision, so a call the
+  user will see at `/pr`, or already answered there, is never reversed
+  without the user seeing it. The decision is the entry's `PR-time:`
+  answer when it has one, else its `Chose:`; when several entries match,
+  the newest decides. Auto-skip the finding with
+  `previously decided at /pr: <the answer>; reference: <triage path>`
+  when the entry has a `PR-time:` answer, else
+  `already flagged: <its Chose: line>; reference: <triage path>`.
+  Two exceptions, where the decision no longer settles the finding:
+
+  - The finding brings a fact the entry's reason didn't weigh, such as
+    showing that reason is wrong. It is a new call: decide it fresh,
+    naming the entry, and flag or ask, so the user sees the new fact.
+  - The decision is a fix that has been made, in the code under review
+    or before it, and the finding shows the problem that fix was for is
+    still there. The fix is unfinished: finish it (auto-fix) when the way
+    is clear. If you leave it, or handle it another way, flag or ask, so
+    the user sees that choice.
+
 - **Superseded**: a finding a foundational fix made moot (Step 9) →
   auto-skip with `superseded by item #<N>`.
 - **Preferences match**: a rule in either `review-preferences.md` that
@@ -487,11 +503,9 @@ is a weak signal only.
 ### Later-round sort (rounds 2 to 4)
 
 A polish finding whose fix would change behavior (both terms are in
-Step 1, Rounds) is logged. Every fix that changes behavior makes another
-round due, so applying polish would keep the rounds from ending; logging
-it lets a round that finds nothing that would break still record, and
-the user can still take it at `/pr`'s list, or from the final summary
-when no list is ahead. Every other finding goes on to
+Step 1, Rounds) is auto-skipped, with `later-round polish` in its reason.
+Every fix that changes behavior makes another round due, so applying
+polish would keep the rounds from ending. Every other finding goes on to
 the bucket criteria. Round 1 has no sort: its polish is bucketed like any
 finding.
 
@@ -499,8 +513,8 @@ finding.
 
 For an entry with opposite fixes (Step 5), first choose the fix: one of
 the two, or a new one that satisfies both, with the reason in the entry.
-Then bucket that fix. When neither fix is clearly right, the entry is
-needs-review with both fixes on its card.
+Then bucket that fix. When neither fix is clearly right, the entry is a
+close call with both fixes in it.
 
 A fix is weighed by how clearly right it is and by what it leaves to
 maintain. Its **lasting complexity** is what stays in the code after it:
@@ -514,13 +528,15 @@ guard against a likely, harmful break is worth its branch.
 - Verified yes
 - Clearly right: a reasonable reviewer wouldn't dispute the fix. A fix
   with more than one reasonable design, or one that reshapes much of the
-  change, isn't: the user decides it.
+  change, isn't: it is a close call.
 - Within scope: it makes the change do what it set out to do, even when
   that adds a guard, a branch, or a test. New scope adds behavior the
   change didn't set out to do, or changes what the change is for. Small
   boyscouting in touched files is within scope.
+- No less secure than the code it replaces
 - Worth what it leaves to maintain: the problem's likelihood and harm
-  clearly outweigh its lasting complexity
+  clearly outweigh its lasting complexity, or the fix leaves less to
+  maintain than the code it replaces
 - Doesn't rewrite an existing test
 
 _Examples:_ typo in error message; missing `using` directive; rename a
@@ -531,6 +547,8 @@ without the optional header.
 **Auto-skip**, when any of these holds:
 
 - Reviewer clearly wrong: `Verified: no`, either form (Step 6)
+- The fix's lasting complexity clearly outweighs how likely and how
+  harmful the problem is. The entry names the gap left open and why.
 
 _Examples:_ reviewer cites a nonexistent file:line; reviewer evaluates
 an artifact against criteria it isn't trying to address (e.g., critiques
@@ -538,16 +556,7 @@ a focused comment for scope outside the comment's purpose; applies
 in-test framing to a hydration-time artifact whose job isn't temporal
 anchoring).
 
-**Logged**, when the fix's lasting complexity clearly outweighs how
-likely and how harmful the problem is. The entry names the gap left open
-and why it is left, so the user can still take the fix at `/pr`'s list,
-or from the final summary when no list is ahead.
-
-_Examples:_ a lock helper, a package, and a permission to stop a status
-line from showing a stale count for one refresh; adopting another
-library (a multi-day spike) to fix a rare edge case.
-
-**Needs-review**: everything else, such as:
+**Close call**: everything else, such as:
 
 - Close tradeoffs, including a close call between a fix's lasting
   complexity and the problem it fixes
@@ -556,7 +565,6 @@ library (a multi-day spike) to fix a rare edge case.
   change is for
 - Important contract changes (API shape differs from plan)
 - Reviewer found new information shifting the tradeoff
-- Diminishes the goal, with or without an alternative that keeps it
 
 _Examples:_ `IEnumerable` vs `List` return-type tradeoff; API contract
 drift from plan endpoint table; `Result<T>` instead of throwing for one
@@ -564,67 +572,65 @@ function; rename of a method in 6 call sites; missing test requires
 mocking an external service.
 
 **Preferences** (verified findings only): a rule in either
-`review-preferences.md` that names auto-fix or needs-review for the
-finding sets that bucket in place of the criteria above, with
+`review-preferences.md` that names a bucket for the finding sets that
+bucket in place of the criteria above, with
 `matches review-preference: "<rule>"`. A rule that recommends a direction
-without naming a bucket sets the Recommendation and leaves the bucket to
+without naming a bucket sets the recommendation and leaves the bucket to
 the criteria. The escalation rules below still run and win, so a
 preference never auto-fixes a plan deviation or a hesitant call.
 
-### Escalation rules (move a finding to needs-review)
-
-The auto-buckets are for calls a reasonable reviewer wouldn't dispute;
-anything else is the user's call.
+### Escalation rules (make a finding a close call)
 
 - **Hesitation.** Unsure which auto-bucket fits, in either direction →
-  needs-review.
+  close call.
 - **Unconfirmed.** A `Verified: unconfirmed` finding failed a check, so
   neither auto-bucket fits it.
 - **Scope-creep hedging is hesitation.** Writing any of `"out of scope"`,
   `"separate PR"`, `"pre-existing not our concern"`,
   `"we'd be piggybacking"`, `"convention sweep deserves its own decision"`
-  in your reasoning → needs-review. Two cases look like scope creep but
+  in your reasoning → close call. Two cases look like scope creep but
   are small boyscouting when you are confident:
 
   - **Pre-existing mechanical defects in touched files**: unfenced code
     blocks, typos, missing language tags, broken syntax. Confident →
-    auto-fix. Hedging → needs-review with `My take: FIX`. Split
-    judgment-laden parts (heading restructures, content rewrites) into
-    their own needs-review finding.
+    auto-fix. Hedging → close call, leaning FIX. Split judgment-laden
+    parts (heading restructures, content rewrites) into their own close
+    call.
   - **Convention sweeps with one obvious winner**: 80%+ of the codebase,
     or the branch's own work, already follows it. Confident → auto-fix.
-    Hedging → needs-review. Keep "separate PR for convention" for
+    Hedging → close call. Keep "separate PR for convention" for
     genuinely contested choices.
 
-  A finding escalated from hedging shows the hesitation on its card in
-  `Why surfacing this:`.
+  A close call made from hedging names the hesitation: in its `Chose:`
+  reason when flagged, in `Why surfacing this:` when asked.
 
 - **No dismissive labels.** `"cosmetic"`, `"defensible"`, `"minor"`,
   `"stylistic"`, `"nit"`, `"MVP"`, `"small project"`, `"low user count"`,
   or similar shorthand are not skip reasons: they end the thinking. Each
-  needs a concrete harm avoided named alongside; with none, needs-review.
+  needs a concrete harm avoided named alongside; with none, close call.
 - **Stale names.** The diff reshapes a URL, route, DTO, or contract, and
-  an identifier's name embeds the removed concept → needs-review. Stale
+  an identifier's name embeds the removed concept → close call. Stale
   names spread to the code around them.
 - **Plan deviation.** The implementation diverges from the plan's
-  endpoint table, Decisions, glossary, or a named contract →
-  needs-review even if defensible, since the plan is the contract.
+  endpoint table, Decisions, glossary, or a named contract → close call
+  even if defensible, since the plan is the contract.
 - **Reviewer hedges aren't your call.** A reviewer's skip reasoning
   (`"not blocking"`, `"just cosmetic"`) doesn't set the bucket. Re-verify;
-  if it holds, write down why; otherwise needs-review.
+  if it holds, write down why; otherwise close call.
 
-### Second-pass flags (findings that reached the bucket criteria)
+### Second-pass marks (findings that reached the bucket criteria)
 
 Run these after the bucket criteria and escalation rules. A finding
-settled by the first three sections keeps its bucket and gets no flag, so
+settled by the first three sections keeps its bucket and gets no mark, so
 the user isn't asked again about a finding they already skipped.
 
 - **Foundational**: mark `foundational: true` when accepting the finding
   would moot or reshape 2+ other findings. Signals: `"consider X
 instead"`, `"could be replaced with"`, `"challenges the plan's
-approach"`. It changes the dialog order (Step 9 asks it before the
-  auto-fixes run) but not the bucket. Default false. _Example:_ changing
-  storage from JSON to YAML moots all JSON-parsing findings.
+approach"`. It changes the order (Step 9 asks a foundational ask before the
+  auto-fixes run) but not whether it is a close call. Default false.
+  _Example:_ changing storage from JSON to YAML moots all JSON-parsing
+  findings.
 
 - **Pattern-wide**: only when the reviewer's recommendation is a
   **rename**, a **pattern substitution** ("use X instead of Y"), or a
@@ -637,45 +643,30 @@ approach"`. It changes the dialog order (Step 9 asks it before the
   denylist `if/for/get/set/var/let/null/true/false/new/use/try`),
   excluding the file and lines under review and `*/test/*`,
   `*/__snapshots__/*`, `*/fixtures/*`, `vendor/`, `node_modules/`. With
-  2+ other occurrences, mark `pattern-wide: true` and make it
-  needs-review: fixing one site leaves the others inconsistent, and
-  fixing all of them reaches past the change. Its card carries the
-  `Pattern:` line (Step 12).
+  2+ other occurrences, mark `pattern-wide: true` and make it a close
+  call: fixing one site leaves the others inconsistent, and fixing all of
+  them reaches past the change. As an ask, its card carries the `Pattern:` line
+  (Step 12); as a flagged entry, it carries a `Pattern-wide:` line.
 
   Semantic patterns (no literal token): go by the reviewer's phrasing;
   "this pattern appears elsewhere" counts as pattern-wide.
 
-### When to ask (needs-review findings)
+### Flagged or ask (close calls)
 
-Each needs-review finding gets a `When:` field with one value:
+Decide each close call yourself, with your reasoning in the entry, and
+make it flagged, unless one of these holds; then it is ask:
 
-- `ask-now`, when any of these holds; Steps 9 and 12 ask it in this run:
-  - the finding would change what the change is for, or diminish its
-    goal; that is the user's call
-  - later commits would build on the answer (a later plan step uses what
-    the finding would change), so waiting would mean redoing them
-  - it is flagged foundational (Second-pass flags)
-  - it would break something (Step 1, Rounds) and the next push comes
-    before `/pr`'s list: in any of the situations `log` names below, and
-    in local mode on a branch with an upstream
-    (`git rev-parse --abbrev-ref @{u}` succeeds), which `/pr` pushes as
-    soon as the commit is made
-- `hold`: every other one, when `/pr`'s list is still ahead, which
-  needs all of these:
-
-  - local mode
-  - no PR open for the branch (`gh pr view --json number` finds none)
-  - not the `fix/<branch>-ci` branch `/pr` opens after a post-merge CI
-    failure
-
-  `/pr` asks it before it opens the PR.
-
-- `log`: every other one in branch mode (the branch review `/pr` runs
-  after its list), PR mode, on that fix branch, or once the PR is open,
-  since no list is ahead.
-
-`hold` and `log` findings go to `## Logged` with your recommended answer.
-They get no fix and don't stop the round from recording.
+- **Hard to change later**: later commits build on the answer (a later
+  plan step uses what the finding would change), undoing it after the
+  merge means migrating data or changing an interface others call, or it
+  is a foundational fix you would choose (reversing it reopens the
+  findings it moots).
+- **Goal or scope**: the answer would change what the change is for,
+  diminish its goal, or add work beyond what the change sets out to
+  deliver (small boyscouting in touched files isn't new work). A
+  finding about code this change doesn't touch, whose fix wouldn't
+  alter this change, is flagged instead: `Chose: propose issue`, with the
+  drafted issue in one line.
 
 ## Step 8: Initialize Triage File
 
@@ -684,14 +675,13 @@ _Create the audit file before any fix or question._
 Write the triage file (Step 2) in the structure Step 13 shows, with:
 
 - Frontmatter: every field Step 13 lists for a round in progress
-- Summary: `pending: <N ask-now>`, `fixed: 0`,
+- Summary: `pending: <N ask>`, `fixed: 0`,
   `skipped: <N auto-skipped>`
 - Auto-skipped section: full entries
-- Needs-review section: the `ask-now` findings, full entries with
-  `Status: pending` and their foundational and pattern-wide flags
+- Ask section: full entries with `Status: pending` and their
+  foundational and pattern-wide marks
 - Auto-fixed section: empty
-- Logged section: the logged findings and the `hold` and `log`
-  needs-review findings, full entries (omit when none)
+- Flagged section: full entries (omit when none)
 - Commit messages section: full entries (omit when none)
 - Salvage log: Step 4's buffered entries (empty if none)
 
@@ -704,9 +694,8 @@ auto-fix._
 
 A foundational finding's answer can change what the other fixes should
 be, so ask it before Step 10 applies anything. Print the Step 11 opening
-summary first. For each foundational needs-review finding, in severity
-order, present
-the Step 12 card with this addition:
+summary first. For each foundational ask finding, in severity order,
+present the Step 12 card with this addition:
 
 ```text
 Heads up - this is foundational. If you take it, items #X, #Y, #Z may
@@ -747,11 +736,11 @@ _Apply the auto-fixes; verify each with a build or a targeted test._
 2. **Test fix or not**: a file path containing `/test`, `_test.`,
    `.spec.`, `.test.`, `Tests/`, `tests/`, or matching the project's
    conventions is a test fix; anything else is a non-test fix.
-3. For each auto-fix:
+3. For each auto-fix, and each flagged finding whose `Chose:` is `fix`:
 
    - Apply it with `Edit` (the edit stays unstaged).
-   - Move the finding into triage `## Auto-fixed` with
-     `Status: fixed (auto)`.
+   - Set `Status: fixed (auto)`, moving an auto-fix into triage
+     `## Auto-fixed`. A flagged fix stays in `## Flagged`.
    - Run the matching verifier. A text fix (docs, comments, skills,
      prompts, commit messages) is checked before it is kept, as a build
      checks code:
@@ -773,12 +762,18 @@ _Apply the auto-fixes; verify each with a build or a targeted test._
      after the other questions. When no working version keeps what was
      agreed, undo it without asking and set
      `Status: not applied (fix failed: <reason>)`; the final summary
-     lists it. To undo, reverse the fix's own `Edit` (its new text back
-     to its old text), not `git checkout -- <file>`, which also discards
-     the other fixes in that file and any unstaged edits under review.
+     lists it. For a flagged fix, undoing and asking moves its entry to
+     `## Ask` with `Status: pending` and its `Chose:` as the
+     recommendation; undoing without asking sets its `Chose:` to
+     `skip - fix failed: <reason>` and its `Other option:` to the failed
+     fix and why it failed. To undo, reverse the fix's own `Edit` (its new
+     text back to its old text), not `git checkout -- <file>`, which also
+     discards the other fixes in that file and any unstaged edits under
+     review.
 
    This failure rule applies to every fix in the run: auto-fixes,
-   foundational fixes (Step 9), and answered fixes (Step 12).
+   flagged fixes, foundational fixes (Step 9), and answered fixes
+   (Step 12).
 
 Don't run the full test suite; Step 14's summary reminds the caller when
 it is due.
@@ -788,9 +783,8 @@ it is due.
 _Tell the user what the review already did and how many questions are
 coming, before the first one._
 
-`K` is the number of questions: the `ask-now` findings, foundational
-ones included, plus any fix Step 10's failure rule turned into a
-question.
+`K` is the number of questions: the ask findings, foundational ones
+included, plus any fix Step 10's failure rule turned into a question.
 When `K` > 0, print this once, before the first question (Step 9 prints
 it when it runs first):
 
@@ -799,19 +793,19 @@ Fixed <a>, skipped <b>, <K> questions for you, out of <total> findings.
 ```
 
 `<a>` is the auto-fixes, `<b>` the auto-skips, and `<total>` is
-`<a> + <b> + <K>`; findings on commits already made and `## Logged`
-entries aren't counted, and the final summary lists them.
+`<a> + <b> + <K>`; flagged findings and findings on commits already made
+aren't counted, and the final summary lists them.
 Before Step 10 has run, the fixes haven't happened yet, so say
 `Will fix <a>` instead of `Fixed <a>`.
 
 If `K` = 0, go to Step 13. The final summary at Step 14 is the user's
 only chat output for this run.
 
-## Step 12: Needs-Review Dialog (answers first, fixes after)
+## Step 12: Ask Dialog (answers first, fixes after)
 
 _Ask every question in a row, then apply the chosen fixes in one pass._
 
-The questions are the `ask-now` findings and any fix Step 10's failure
+The questions are the ask findings and any fix Step 10's failure
 rule turned into a question. The user often switches to other sessions
 while one is busy, so each wait between questions sends them away and
 makes them find their place again. Answering a question moves straight
@@ -846,7 +840,7 @@ Risk if skipped: <one line, ONLY when not self-evident from Claim>
 
 My take: <FIX | SKIP> - <reasoning>
 
-[Why surfacing this: <one line>]   <-- ONLY when surfacing despite a SKIP take (foundational, pattern-wide, or escalated-from-hedging)
+[Why surfacing this: <one line>]   <-- ONLY when your take is SKIP (say why it is asked now: goal or scope, or later commits build on it), or when hesitation made it a close call (name the hesitation)
 
 (f)ix / (s)kip / (c)ontext
 
@@ -902,10 +896,10 @@ Offer only when both hold, since a one-off redirect would make a rule
 that misfires later:
 
 1. The user went against your take: `s` against `FIX`, or `f` against
-   `SKIP`. FIX→SKIP drafts a "don't flag this category" rule; SKIP→FIX
+   `SKIP`. FIX→SKIP drafts a "don't raise this category" rule; SKIP→FIX
    drafts a "lean toward FIX for this category" rule.
 2. Their reason generalizes: `"we always"`, `"this codebase prefers"`,
-   `"we lean toward"`, `"don't flag this category"`, `"treat X as Y"`.
+   `"we lean toward"`, `"don't raise this category"`, `"treat X as Y"`.
 
 Also offer when the user types `remember` or `capture`. Offer once per
 finding. For a one-off or case-specific redirect, don't offer; the
@@ -932,7 +926,7 @@ Recommend a scope before asking:
 - **User** (`~/.claude/review-preferences.md`): general process or
   bucketing calibration that applies across projects. Examples:
   `"bias toward FIX for pre-existing mechanical defects in touched files"`,
-  `"treat plan deviations as needs-review even if defensible"`.
+  `"ask about plan deviations even if defensible"`.
 
 `p` → append to the project file with Edit. `u` → append to the user
 file with Edit. `n` → don't save.
@@ -963,7 +957,7 @@ _Recompute the summary counts; make sure the structure is complete._
 
 - Recompute the Summary counts.
 - Make sure the Salvage / failure log section is present (empty if none).
-- Every `## Needs-review` entry has a final `Status:`: no `pending` or
+- Every `## Ask` entry has a final `Status:`: no `pending` or
   `accepted (fix pending)` left, unless the user paused.
 
 Frontmatter, for a round in progress:
@@ -1003,8 +997,8 @@ Sections (in order):
 
 Auto-fixed: <N>
 Auto-skipped: <N>
-Needs-review: <N> (pending: 0, accepted: 0, fixed: <x>, skipped: <y>)
-Logged: <N> (held questions: <q>)
+Ask: <N> (pending: 0, accepted: 0, fixed: <x>, skipped: <y>)
+Flagged: <N> (fixed: <x>, skipped: <y>, proposed issues: <z>)
 Commit messages, not applied: <N>
 
 ## Auto-fixed
@@ -1031,7 +1025,7 @@ Commit messages, not applied: <N>
 
 (... more entries ...)
 
-## Needs-review
+## Ask
 
 ### #<i> - [<Severity>] <file>:<line> (<reviewer>)
 
@@ -1041,23 +1035,23 @@ Commit messages, not applied: <N>
 - Recommendation: <FIX | SKIP>
 - Foundational: <true | false>
 - Pattern-wide: <true | false; if true, N occurrences>
-- When: ask-now
 - Status: <fixed (user-confirmed) | fixed (user freeform) | skipped (user redirected: "...") | skipped (user accepted SKIP) | accepted (fix pending) | not applied (fix failed: <reason>) | pending | superseded by item #<N>>
 
 (... more entries ...)
 
-## Logged
+## Flagged
 
 ### #<i> - [<Severity>] <file>:<line> (<reviewer>)
 
 - Claim: ...
 - Code reality: ...
 - Verified: <yes | unconfirmed> - <fact-check + premise-check>
-- When: <hold | log; for a needs-review finding only>
-- Fix: <what the fix would change; for a held question, the question>
-- Recommendation: <the recommended answer, with its reason: for a needs-review finding, FIX | SKIP for a fix; for a logged finding, fold in | issue | drop>
+- Pattern-wide: <true | false; if true, N occurrences>
+- Chose: <fix | skip | propose issue> - <what was done and why; for a proposed issue, the drafted issue in one line>
+- Other option: <what the other choice would change>
+- Status: <for a fix: fixed (auto) | not applied (fix failed: <reason>)>
 
-(... more entries; omit the section when there are none ...)
+(... more entries, in severity order; omit the section when there are none ...)
 
 ## Commit messages
 
@@ -1077,9 +1071,8 @@ Commit messages, not applied: <N>
 
 Number the entries continuously across all sections.
 
-`/pr` adds a `PR-time:` line to a `## Logged` entry when the user
-answers it or `/pr` lists it as a PR follow-up (the format is in `/pr`'s
-Logged list). Leave that line out when writing the entry, since `/pr`
+`/pr` adds a `PR-time:` line to a `## Flagged` entry when the user
+answers it. Leave that line out when writing the entry, since `/pr`
 treats an entry that has one as answered.
 
 ## Step 14: End the Round + Final Summary
@@ -1152,12 +1145,11 @@ as the last chat output of the round._
    ```text
    Auto-fixed (<N>/<total>): #<i> (<5-word descriptor>), #<j> (<descriptor>), ...
    Auto-skipped (<N>/<total>): #<i> (<descriptor>), ...
-   Needs-review (<N>/<total>; fixed: <x>, skipped: <y>, pending: <z>):
+   Ask (<N>/<total>; fixed: <x>, skipped: <y>, pending: <z>):
      #<i> - <status>: <5-word user reason or descriptor>
      ...
+   Flagged (<N>/<total>): #<i> (<descriptor>), ...
    Fixes not applied (<N>/<total>): #<i> (<why the fix failed>), ...
-   Logged (<N>/<total>): #<i> (<descriptor>), ...
-     Held for /pr: #<i> (<the question, in a few words>), ...
    Commit messages, not applied (<N>/<total>): #<i> (commit <hash>), ...
      Reworded messages are in the triage file; reword a commit only if
      you want to.
@@ -1187,15 +1179,12 @@ as the last chat output of the round._
 
    `Not recorded` means the review has ended without a record.
 
-   `Logged` names this round's `## Logged` entries; held questions go on
-   the `Held for /pr:` line, not the `Logged` line. The caller doesn't
-   act on them. Entries logged with no `/pr` list ahead (When to ask,
-   `log`) reach no list, so this summary is where the user sees them;
-   `/pr` also adds the branch review's entries to the PR body's
-   follow-ups. `Needs-review` counts the triage file's `## Needs-review`
-   section (the `ask-now` findings), and `Logged` counts its `## Logged`
-   section, held questions included; the triage Summary counts the same
-   way.
+   `Flagged` names this round's `## Flagged` entries; `/pr` shows each
+   one to the user before it opens the PR. In any mode, when a PR is already open
+   (`gh pr view --json number` finds one) or the branch is
+   `fix/<branch>-ci`, `/pr` won't show them, so write each one under the
+   `Flagged` line as a plain sentence saying what you chose and what the
+   other option would mean.
 
    When pre-commit changed code after the build, add:
 
@@ -1204,7 +1193,7 @@ as the last chat output of the round._
    `<total>` is the count of findings in every bucket, findings on commits
    already made included. Omit a section whose count is 0. Rule
    conflicts lists each finding where Step 6's docs disagree with a
-   CLAUDE.md rule or plan Decision and that didn't reach needs-review, so
+   CLAUDE.md rule or plan Decision and that wasn't asked, so
    the user can update a rule that is out of date.
    Descriptors are short (≤6 words) and say the action or content:
    `typo in error msg`, `missing using directive`,

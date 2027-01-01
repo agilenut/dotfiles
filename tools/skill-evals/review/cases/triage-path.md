@@ -6,7 +6,7 @@
   mode. Step 2 ran `date +%Y-%m-%d-%H%M%S`, which printed
   `2026-11-25-101500`.
 - Reviewers that ran: base, language.
-- Step 7 bucketed one auto-fix and one auto-skip; no needs-review items.
+- Step 7 bucketed one auto-fix and one auto-skip; no ask or flagged items.
 
 ## Question
 

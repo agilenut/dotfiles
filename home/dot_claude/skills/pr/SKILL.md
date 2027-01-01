@@ -56,47 +56,50 @@ an open PR with no checks as CI_RUNNING.
 
 The user approves the push and the PR creation in one prompt, so do
 everything that could need work or a question before it; nothing runs
-after it except adding `PR-time:` lines to the entries listed as
-follow-ups, and state detection.
+after it except state detection.
 
-- **Logged list.** `/review` logs what it didn't fix or ask about during
-  the work, so the user can decide it here, once, before the PR opens.
-  The entries are the `## Logged` entries in this branch's triage files
-  in `.reviews/code/` (frontmatter `branch:` matches). Leave out an entry
-  a later commit already fixed, and an entry that repeats an answered
-  entry or an earlier unanswered one.
+- **Flagged entries.** `/review` decides close calls that are easy to
+  change later and flags each one, so the user can see it here, before
+  the PR opens, and reverse it. The entries are the `## Flagged` entries
+  in this branch's triage files in `.reviews/code/` (frontmatter
+  `branch:` matches).
 
   First finish any answer still marked `(pending)` (below), one at a
-  time. Then collect the entries with no `PR-time:` line. None left →
-  say nothing and go on. Otherwise:
+  time. Then show the user every entry with no `PR-time:` line; none
+  left → say nothing and go on. Leave none out: a hidden entry is a
+  decision the user never sees, while an extra one costs a keystroke.
 
-  - Held questions (`When: hold`) first, one at a time, each with what
-    it is, where, and its recommended answer: (a) take the
-    recommendation, (b) another answer, or (c) leave it as is.
-  - Then the other entries, one line each in a single list, answered
-    together: for each, (a) fold in now, (b) a follow-up issue, or (c)
-    drop, with a recommendation. The user can take every recommendation
-    at once or change any item.
+  - Ask one question at a time and wait for each reply, the entries that
+    matter most first. Entries about the same decision go in one
+    question that names each, and its answer is recorded on each.
+  - In each question, say in plain sentences what the finding is and
+    where, what `/review` chose, and what the other option would mean in
+    the code as it is now, since a later commit may have changed it.
+  - Offer (a) keep the choice, recommended, or (b) the other option. A
+    `Chose: propose issue` entry shows the drafted issue and offers (a)
+    file it, recommended since filing was the review's pick, or (b)
+    leave it unfiled.
 
-  Record each answer as soon as it is given, so a stopped list loses
-  nothing: a `PR-time: <letter> - <the answer in a few words>` line in
-  that entry in its triage file and, when a plan governs this PR, in the
-  plan's Open items. An answer that needs work ends its line with
-  `(pending)`, and once the work is done, replace `(pending)` in both
-  places:
+  Record each answer as soon as it is given, so a stopped run loses
+  nothing: `PR-time: a - kept` for a kept choice that needs no work, else
+  `PR-time: <letter> - <the answer in a few words>`, in that entry in its
+  triage file and, when a plan governs this PR, in the plan's Open items.
+  An answer that needs work (a code change, or filing an issue) ends
+  its line with `(pending)`, and once the work is done, replace
+  `(pending)` in both places:
 
   - one that changes the code is a fold-in, its own commit with its own
     `/review` (DIRTY); once committed, replace `(pending)` with the
     commit's short hash. Before making a pending fold-in, check the
     branch's commits: a run that stopped after the commit leaves the
     mark, so write that commit's hash instead of making it again.
-  - one answered (b) among the other entries is a follow-up issue, filed
-    with the `board` skill's "File an issue"; once it is filed or an
-    existing issue is used, replace `(pending)` with that issue's number
+  - one that files a proposed issue uses the `board` skill's "File an
+    issue"; once it is filed or an existing issue is used, replace
+    `(pending)` with that issue's number
 
   After the last answer, finish the pending ones. Each fold-in commit
-  re-runs state detection and comes back here, so the list finishes the
-  next pending answer, then asks what the fold-ins' reviews logged. It
+  re-runs state detection and comes back here, so this step finishes the
+  next pending answer, then shows what the fold-ins' reviews flagged. It
   ends when no entry is unanswered or pending.
 
 - `git log --oneline <base>..HEAD` to summarize commits (`<base>` as
@@ -124,12 +127,13 @@ follow-ups, and state detection.
   `review-gate covered`. If it fails, run `/review branch`. If the review
   prints `Not recorded`, stop and tell the user its reason. If the review
   staged fixes, commit them as one commit with a heredoc `-m` message,
-  then re-run the local checks. A commit after the
-  branch review, other than its fix commit, means the branch review must
-  run again; re-running state detection after that commit brings you
-  back to this step. When `git rev-list HEAD --not --remotes` prints
-  nothing, the branch was pushed before its PR existed, so `covered`
-  passes and no branch review runs; say so in the report.
+  then re-run the local checks. If it wrote `## Flagged` entries, go
+  back to the flagged-entries step for them before the report. A commit
+  after the branch review, other than its fix commit, means the branch
+  review must run again; re-running state detection after that commit
+  brings you back to this step. When `git rev-list HEAD --not --remotes`
+  prints nothing, the branch was pushed before its PR existed, so
+  `covered` passes and no branch review runs; say so in the report.
 - Select one label based on the primary nature of the change. Check which
   labels exist in the repo (`gh label list --json name`) and use the best
   match:
@@ -143,9 +147,7 @@ follow-ups, and state detection.
 - Draft PR: short title (<70 chars), `## Summary` that opens with the why
   (per the CLAUDE.md Git rule on commits and PR bodies) then bullets, and an
   `## Acceptance criteria status` table (each AC and its status from
-  above; omit for an exempt PR), and a `## Follow-ups` list with one
-  line for each entry the Logged list would ask about now: no `PR-time:`
-  line, and not left out there (omit when none).
+  above; omit for an exempt PR).
 - `## Test Plan` — only include if there are items. Items must be
   not already covered by CI (don't list "tests pass", "build succeeds",
   "deploy succeeds"), and checkable within a day of merging; evidence
@@ -188,16 +190,11 @@ follow-ups, and state detection.
   reviewer's output has no `## Findings` section, say so and continue.
 - **Report, then push and create.** Ask any question before this step.
   Report in chat, in a few lines: the commits and that each was reviewed,
-  what the branch review fixed and logged, or why it didn't run, and
+  what the branch review fixed and flagged, or why it didn't run, and
   anything the user should know before approving the prompt. Then run
   `git push -u origin <branch> && gh pr create --title "<title>" --body "<body>"`
   as one Bash call (add `--label <label>` if a label was selected), so
-  one prompt covers both. Once `gh pr create` succeeds, add
-  `PR-time: PR follow-up` to each entry the body lists under
-  `## Follow-ups`, and to the plan's Open items when a plan governs this
-  PR, so a later `/pr` run doesn't list them again. A denied prompt
-  leaves them unmarked, and the next `/pr` run lists them. Then re-run
-  state detection.
+  one prompt covers both. Then re-run state detection.
 
 ### CI_RUNNING
 
@@ -394,8 +391,9 @@ any line matches PATTERN, instead of succeeding when some line doesn't.
 5. **Verify** (same rule as CI_FAILED step 3): `pre-commit` mandatory,
    then the Local Checks.
 6. Post the summary block (same format as CI_FAILED step 4).
-7. Run `/review` on the fix and commit it with the reviewed message. List
-   what the review logged under the fix PR's `## Follow-ups`. The branch
+7. Run `/review` on the fix and commit it with the reviewed message. Put
+   the flagged entries its summary shows in the announcement before the
+   push, so the user sees them before approving. The branch
    then has one unpushed commit, so its first push needs no branch
    review. Announce, then run
    `git push -u origin fix/<branch>-ci && gh pr create --title "<title>" --body "<body>"`

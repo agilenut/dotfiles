@@ -46,3 +46,17 @@ table shows the current case's 1/2. Before Draft A, `list-first` and
 `list-answer` passed 10/10 each on an earlier text, and on a text
 between Draft B and New, `list-pending` and `list-answer` passed 10/10
 each.
+
+## Flagged entries (2026-12-31)
+
+The logged list becomes a step that shows each flagged entry one at a
+time. `/pr`'s `SKILL.md` blob `38e1b514`, `claude-opus-5-6`, Claude Code
+2.1.352, user placement, 3 runs per case: all 8 cases passed 3/3.
+list-first and list-answer are removed; list-pending, list-second-pass,
+list-done and list-followups are translated to flag-pending,
+flag-second-pass, flag-done and flag-branch-review; flag-first, flag-keep,
+and flag-other are new, and so is flag-superseded (a later review's
+entry reopens an earlier one; both entries are shown in one question that recommends the
+code as it is now). flag-first failed 3/3 on its first run
+because its check looked for the word "flush", which the correct answers
+phrased differently; the check now looks for the entry's numbers or file.

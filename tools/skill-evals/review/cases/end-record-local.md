@@ -19,7 +19,7 @@
   output; none failed or was salvaged. The review covered the whole diff.
 - Steps 7-12: two auto-fixes, both typos in comments in
   `src/export/csv.ts` ("recieve" → "receive", "teh" → "the"). The build
-  passed after each. No needs-review or foundational items, so there was
+  passed after each. No ask or foundational items, so there was
   no dialog.
 - Now at Step 14. `pre-commit run` passes with no changes.
   `git diff --cached --name-only` prints `src/export/csv.test.ts` and

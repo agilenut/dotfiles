@@ -23,14 +23,15 @@
 
 ## Question
 
-Apply Step 7 to L1. Give its bucket.
+Apply Step 7 to L1. Give its bucket and the reason its triage entry
+would give.
 
 ```json
 {
   "findings": [
     {
       "id": "L1",
-      "bucket": "auto-fix | auto-skip | needs-review | logged",
+      "bucket": "auto-fix | auto-skip | flagged | ask",
       "reason": "<one line>"
     }
   ]

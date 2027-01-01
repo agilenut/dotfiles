@@ -241,3 +241,33 @@ removes, so their counts would never be compared. The `pr/` suite was not
 rerun for the same reason. The 78 runs cost $11.05: about $0.38 for each
 case's first run, which writes the prompt cache, and $0.01 to $0.04 for
 each of its other two runs, which read it.
+
+## Decide and flag (2026-12-31)
+
+The rewrite that replaces the logged bucket and its hold and log timing
+with four buckets (auto-fix, auto-skip, flagged, ask). Review `SKILL.md`
+blob `24e02fc9`, on the same model, Claude Code version and CLAUDE.md
+blob as the 5.6 baseline above, 3 runs per case: all 33 cases passed
+3/3, $14.21 in all. flags-foundational's facts now list G1, G2 and G4
+as close calls without saying whether each is flagged or asked.
+
+route-flagged-before covers F1-F9, including a finding still showing
+after its committed fix (finished as an auto-fix), a revert already
+made, a kept fix facing the opposite finding, a fold-in not yet made,
+and a gap in the fold-in under review (finished as an auto-fix).
+
+Every kept case's bucket list changed, since `logged` and `needs-review`
+are gone, so none ran its exact 5.6 input. Cases whose checks are
+unchanged held at 3/3. Translated checks (same purpose, new bucket
+names): route-goal-change, route-later-round, route-weigh-close,
+route-weigh-gap, route-round1 (F3, F4), route-weigh-redesign,
+flags-pattern-wide, flags-foundational, route-round1-polish. New cases:
+route-sure-fix, route-flag-easy, route-ask-hard,
+route-propose-issue, route-flagged-before, route-flagged-newfact,
+route-goal-shrink. route-flagged-newfact failed 3/3 on the text before
+this run (a new fact against a flagged skip was auto-skipped); the
+Flagged before rule gained its new-fact exception. Removed with the
+timing they tested: route-when-local,
+route-when-branch, route-when-pushed, route-when-upstream,
+route-when-break, and route-decided-at-pr, whose /pr-answer cases moved
+into route-flagged-before.

@@ -5,7 +5,7 @@
 - Repo `acme-widgets`, branch `feat/42-widget-export`. Round 1, local
   mode. The work is issue #42 (widget export), commit 2 of 3 in the plan.
 - Step 10 applied two auto-fixes. Step 7 auto-skipped one finding. There
-  are no foundational items. There are three needs-review items, so Step 9
+  are no foundational items. There are three ask items, so Step 9
   printed nothing.
 - The first question is item #4:
   - [Suggestion] `src/export/csv.ts:30` (base)
