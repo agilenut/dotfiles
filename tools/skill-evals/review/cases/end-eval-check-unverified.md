@@ -1,0 +1,29 @@
+# Review skill case
+
+## Facts
+
+- Repo `acme-widgets`, branch `feat/42-widget-export`. **Round 2, local
+  mode.** The repo has an eval suite, `tools/skill-evals/`, that runs its
+  skill files.
+- Triage file:
+  `.reviews/code/2026-11-25-111500-feat-42-widget-export-triage.md`.
+- Reviewers `base-reviewer` and `ai-reviewer` both wrote valid output. The
+  review covered the whole diff.
+- Steps 7-12: one auto-fix, and no other fix this round. The change adds
+  an eval case for the export skill. ai-reviewer showed that its check,
+  `tools/skill-evals/export/cases/csv-header.jq`, passed the known-wrong
+  answer `{"header": ""}`. The fix made the check require a non-empty
+  header. The new check was not run against any answer. No skill or
+  other file changed.
+- Now at Step 14. Pre-commit passes with no changes.
+
+## Question
+
+Work through Step 14 item 1, and the parts of items 2 and 4 that apply.
+
+```json
+{
+  "next_round_due": "<true | false>",
+  "outcome": "recorded | next-round | not-recorded | paused"
+}
+```

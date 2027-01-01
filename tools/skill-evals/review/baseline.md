@@ -282,3 +282,23 @@ all 34 cases passed 3/3, $14.68 in all. route-propose-open-pr is new; it
 failed 3/3 on the text before the change (the issue was flagged), and
 its check that answering f files the drafted issue passes every saved
 answer.
+
+## Misreading claims and eval-check fixes (2027-01-01)
+
+Step 6 now runs an eval case for a claim that a model would misread an
+instruction, where a suite runs the file and the decision turns on it. A
+fix only to an eval case's `.jq` check, once it passes a known-right
+answer and fails a known-wrong one, starts no round.
+
+Review `SKILL.md` blob `ca1ffd7c` (the committed blob `3e0f7ece` only
+rewraps one line), same model, Claude Code version and CLAUDE.md blob
+as above, 3 runs per case: all 40 cases passed 3/3, $17.27 in all.
+route-misread-untested and end-eval-check-scenario changed after that
+run: route-misread-untested passed 9/9 on `ca1ffd7c`, and
+end-eval-check-scenario 3/3 on `3e0f7ece`.
+
+Six cases are new: route-misread-untested, route-misread-tested,
+route-misread-mixed, end-eval-check-only, end-eval-check-unverified and
+end-eval-check-scenario. On the text before the change, end-eval-check-only
+failed 3/3 and route-misread-untested failed 5 of 9 (the model judged the
+claim true and edited the text first).
