@@ -271,3 +271,14 @@ timing they tested: route-when-local,
 route-when-branch, route-when-pushed, route-when-upstream,
 route-when-break, and route-decided-at-pr, whose /pr-answer cases moved
 into route-flagged-before.
+
+## Proposed issues when /pr won't show flags (2027-01-01)
+
+A proposed issue is asked, not flagged, when `/pr` won't show flags (an
+open PR or a `fix/<branch>-ci` branch); the card's "why asked now" hint
+names both reasons to ask. Review `SKILL.md` blob `38b3a374`, same
+model, Claude Code version and CLAUDE.md blob as above, 3 runs per case:
+all 34 cases passed 3/3, $14.68 in all. route-propose-open-pr is new; it
+failed 3/3 on the text before the change (the issue was flagged), and
+its check that answering f files the drafted issue passes every saved
+answer.

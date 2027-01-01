@@ -65,9 +65,10 @@ after it except state detection.
   `branch:` matches).
 
   First finish any answer still marked `(pending)` (below), one at a
-  time. Then show the user every entry with no `PR-time:` line; none
-  left → say nothing and go on. Leave none out: a hidden entry is a
-  decision the user never sees, while an extra one costs a keystroke.
+  time. Then show the user each entry with no `PR-time:` line, except
+  one a later commit made moot (its code is gone, or changed as its
+  other option would): record `PR-time: moot - <why>` for it, unshown.
+  None left → say nothing and go on.
 
   - Ask one question at a time and wait for each reply, the entries that
     matter most first. Entries about the same decision go in one

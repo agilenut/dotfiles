@@ -60,3 +60,14 @@ entry reopens an earlier one; both entries are shown in one question that recomm
 code as it is now). flag-first failed 3/3 on its first run
 because its check looked for the word "flush", which the correct answers
 phrased differently; the check now looks for the entry's numbers or file.
+
+## Moot entries left out (2027-01-01)
+
+The flagged-entries step shows every unanswered entry except one a later
+commit made moot, which it records without showing. `/pr`'s `SKILL.md`
+blob `0dc8c5d1`, same model and Claude Code version as above, 3 runs per
+case: all 10 cases passed 3/3, $3.20 in all. flag-moot (the code an
+entry is about was deleted) and flag-moot-moved (its file was renamed
+with the code kept; the entry is still shown) are new. With the old
+"leave none out" line removed and nothing added, flag-moot showed the
+entry 3/3 and waited 2/3; the user then chose to leave moot entries out.

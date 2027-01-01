@@ -666,7 +666,8 @@ make it flagged, unless one of these holds; then it is ask:
   deliver (small boyscouting in touched files isn't new work). A
   finding about code this change doesn't touch, whose fix wouldn't
   alter this change, is flagged instead: `Chose: propose issue`, with the
-  drafted issue in one line.
+  drafted issue in one line. When `/pr` won't show flags (Step 14), ask
+  it instead: filing needs the user's OK.
 
 ## Step 8: Initialize Triage File
 
@@ -840,7 +841,7 @@ Risk if skipped: <one line, ONLY when not self-evident from Claim>
 
 My take: <FIX | SKIP> - <reasoning>
 
-[Why surfacing this: <one line>]   <-- ONLY when your take is SKIP (say why it is asked now: goal or scope, or later commits build on it), or when hesitation made it a close call (name the hesitation)
+[Why surfacing this: <one line>]   <-- ONLY when your take is SKIP (say why it is asked now: goal or scope, or hard to change later), or when hesitation made it a close call (name the hesitation)
 
 (f)ix / (s)kip / (c)ontext
 
