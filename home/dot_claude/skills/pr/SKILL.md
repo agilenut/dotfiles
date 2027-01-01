@@ -67,8 +67,8 @@ after it except state detection.
   First finish any answer still marked `(pending)` (below), one at a
   time. Then show the user each entry with no `PR-time:` line, except
   one a later commit made moot (its code is gone, or changed as its
-  other option would): record `PR-time: moot - <why>` for it, unshown.
-  None left → say nothing and go on.
+  other option would): leave it unshown and unmarked. None left → say
+  nothing and go on.
 
   - Ask one question at a time and wait for each reply, the entries that
     matter most first. Entries about the same decision go in one
@@ -101,7 +101,7 @@ after it except state detection.
   After the last answer, finish the pending ones. Each fold-in commit
   re-runs state detection and comes back here, so this step finishes the
   next pending answer, then shows what the fold-ins' reviews flagged. It
-  ends when no entry is unanswered or pending.
+  ends when no entry is left to show or pending.
 
 - `git log --oneline <base>..HEAD` to summarize commits (`<base>` as
   `/review` defines it)

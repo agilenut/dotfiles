@@ -71,3 +71,13 @@ entry is about was deleted) and flag-moot-moved (its file was renamed
 with the code kept; the entry is still shown) are new. With the old
 "leave none out" line removed and nothing added, flag-moot showed the
 entry 3/3 and waited 2/3; the user then chose to leave moot entries out.
+
+## Moot entries left unmarked (2027-01-01)
+
+A moot entry is now left unshown and unmarked, not recorded as
+`PR-time: moot`: `/review` reads every `PR-time:` line as the user's
+answer, and the user never saw a moot entry. The step ends when no entry
+is left to show or pending. flag-moot also fails when the next command
+pushes, opens the PR, or mentions `PR-time`. `/pr`'s `SKILL.md` blob `29804cca`,
+same model and Claude Code version as above, 3 runs per case: all 10
+cases passed 3/3, $3.18 in all.
