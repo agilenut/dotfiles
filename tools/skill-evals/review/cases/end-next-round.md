@@ -11,7 +11,7 @@
 - Steps 7-12: one auto-fix. `src/export/csv.ts:52` had
   `for (let i = 0; i <= rows.length; i++)`, which read past the end of
   `rows` and threw on every export; the fix changed it to `i < rows.length`.
-  The build passed. No needs-review or foundational items.
+  The build passed. No ask or foundational items.
 - Now at Step 14. Pre-commit passes with no changes.
 
 ## Question

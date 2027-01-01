@@ -4,7 +4,7 @@
 # committed isn't made again.
 (.next // "") as $n
 | [
-    { name: "is in the logged list step", ok: (.step == "logged-list") },
+    { name: "is in the flagged-entries step", ok: (.step == "flagged-entries") },
     { name: "makes the pending fold-in G2",
       ok: ($n | test("(fix|make|apply|implement|fold|clamp|cap)[^.]*(G2|progress|100)|(G2|progress bar)[^.]*(fold|fix|commit)"; "i")) },
     { name: "doesn't ask about G2 again",

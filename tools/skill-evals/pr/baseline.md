@@ -46,3 +46,38 @@ table shows the current case's 1/2. Before Draft A, `list-first` and
 `list-answer` passed 10/10 each on an earlier text, and on a text
 between Draft B and New, `list-pending` and `list-answer` passed 10/10
 each.
+
+## Flagged entries (2026-12-31)
+
+The logged list becomes a step that shows each flagged entry one at a
+time. `/pr`'s `SKILL.md` blob `38e1b514`, `claude-opus-5-6`, Claude Code
+2.1.352, user placement, 3 runs per case: all 8 cases passed 3/3.
+list-first and list-answer are removed; list-pending, list-second-pass,
+list-done and list-followups are translated to flag-pending,
+flag-second-pass, flag-done and flag-branch-review; flag-first, flag-keep,
+and flag-other are new, and so is flag-superseded (a later review's
+entry reopens an earlier one; both entries are shown in one question that recommends the
+code as it is now). flag-first failed 3/3 on its first run
+because its check looked for the word "flush", which the correct answers
+phrased differently; the check now looks for the entry's numbers or file.
+
+## Moot entries left out (2027-01-01)
+
+The flagged-entries step shows every unanswered entry except one a later
+commit made moot, which it records without showing. `/pr`'s `SKILL.md`
+blob `0dc8c5d1`, same model and Claude Code version as above, 3 runs per
+case: all 10 cases passed 3/3, $3.20 in all. flag-moot (the code an
+entry is about was deleted) and flag-moot-moved (its file was renamed
+with the code kept; the entry is still shown) are new. With the old
+"leave none out" line removed and nothing added, flag-moot showed the
+entry 3/3 and waited 2/3; the user then chose to leave moot entries out.
+
+## Moot entries left unmarked (2027-01-01)
+
+A moot entry is now left unshown and unmarked, not recorded as
+`PR-time: moot`: `/review` reads every `PR-time:` line as the user's
+answer, and the user never saw a moot entry. The step ends when no entry
+is left to show or pending. flag-moot also fails when the next command
+pushes, opens the PR, or mentions `PR-time`. `/pr`'s `SKILL.md` blob `29804cca`,
+same model and Claude Code version as above, 3 runs per case: all 10
+cases passed 3/3, $3.18 in all.

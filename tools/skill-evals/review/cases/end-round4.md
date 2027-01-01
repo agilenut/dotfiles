@@ -9,7 +9,7 @@
   (`round: 4`).
 - Reviewers `base-reviewer` and `language-reviewer` both wrote valid
   output.
-- This round, the user answered `f` to one needs-review question: the
+- This round, the user answered `f` to one ask question: the
   retry loop in `src/export/upload.ts` gave up after one attempt, and the
   fix changed it to three attempts with backoff. The fix was applied and
   the build passed.

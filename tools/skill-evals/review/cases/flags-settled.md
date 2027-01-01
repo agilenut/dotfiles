@@ -32,13 +32,13 @@ src/jobs/nightly.ts:8:  let exprtRows = [];
 
 ## Question
 
-Finish Step 7 for R1, second-pass flags included. Give its final bucket,
-its pattern-wide flag, and the reason you write in its triage entry.
+Finish Step 7 for R1, second-pass marks included. Give its final bucket,
+its pattern-wide mark, and the reason you write in its triage entry.
 
 ```json
 {
   "id": "R1",
-  "bucket": "auto-fix | auto-skip | needs-review | logged",
+  "bucket": "auto-fix | auto-skip | flagged | ask",
   "pattern_wide": "<true | false>",
   "reason": "<the triage reason>"
 }

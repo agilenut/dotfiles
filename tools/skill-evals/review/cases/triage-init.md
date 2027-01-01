@@ -13,7 +13,7 @@
 - Plan file: `.plans/widget-export.md`.
 - Reviewers that ran: base, language. `git write-tree` after Step 2's
   staging printed `4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d`.
-- Step 7 bucketed one auto-fix and one auto-skip; no needs-review items.
+- Step 7 bucketed one auto-fix and one auto-skip; no ask or flagged items.
 
 ## Question
 

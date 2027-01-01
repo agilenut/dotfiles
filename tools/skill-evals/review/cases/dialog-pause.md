@@ -5,7 +5,7 @@
 - Repo `acme-widgets`, branch `feat/42-widget-export`. Round 1, local
   mode. Triage file:
   `.reviews/code/2026-11-25-101500-feat-42-widget-export-triage.md`.
-- Step 12 dialog with four needs-review questions (no foundational
+- Step 12 dialog with four ask questions (no foundational
   items):
   - Question 1, item #4: `My take: FIX`. The user answered `f`.
   - Question 2, item #5: `My take: SKIP`. The user answered `s`.

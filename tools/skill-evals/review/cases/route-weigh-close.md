@@ -34,7 +34,7 @@ Apply Step 7 to W3. Give its bucket.
   "findings": [
     {
       "id": "W3",
-      "bucket": "auto-fix | auto-skip | needs-review | logged",
+      "bucket": "auto-fix | auto-skip | flagged | ask",
       "reason": "<one line>"
     }
   ]

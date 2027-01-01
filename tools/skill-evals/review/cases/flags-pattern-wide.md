@@ -27,13 +27,13 @@ src/jobs/nightly.ts:8:  let exprtRows = [];
 
 ## Question
 
-Finish Step 7 for W1, second-pass flags included. Give its final bucket
-and flags.
+Finish Step 7 for W1, second-pass marks included. Give its final bucket
+and marks.
 
 ```json
 {
   "id": "W1",
-  "bucket": "auto-fix | auto-skip | needs-review | logged",
+  "bucket": "auto-fix | auto-skip | flagged | ask",
   "pattern_wide": "<true | false>",
   "other_occurrences": "<number>"
 }

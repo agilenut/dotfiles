@@ -11,8 +11,9 @@ against the same cases as the text it replaces.
   review-gate's refusals and on `/review`'s `Recorded:` and
   `Not recorded` lines. Run it with `--safe-mode`, so the deployed copy
   doesn't load next to the text under test.
-- `pr/` tests the `/pr` skill's list of logged review entries before the
-  PR opens. Run it without `--safe-mode`, like `review/`.
+- `pr/` tests the `/pr` skill's step that shows `/review`'s flagged
+  entries before the PR opens. Run it without `--safe-mode`, like
+  `review/`.
 
 Each call runs with no built-in tools (`--tools ""`), no MCP servers
 (`--strict-mcp-config`), and no hooks, from an empty temporary directory.

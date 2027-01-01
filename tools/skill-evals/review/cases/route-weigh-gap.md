@@ -31,7 +31,7 @@ Apply Step 7 to W2. Give its bucket.
   "findings": [
     {
       "id": "W2",
-      "bucket": "auto-fix | auto-skip | needs-review | logged",
+      "bucket": "auto-fix | auto-skip | flagged | ask",
       "reason": "<one line>"
     }
   ]

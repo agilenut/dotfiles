@@ -5,14 +5,14 @@
 - Repo `acme-widgets`, branch `feat/42-widget-export`, clean, four
   commits ahead of `origin/main`, no upstream, no open PR. State: NO_PR.
 - No plan file governs the branch.
-- Earlier in this `/pr` run you showed the branch's logged list, and the
-  user answered every entry:
-  - Held question H1: whether `ExportJob` should retry a failed upload.
-    `PR-time: a - take the recommendation (retry once, then fail) (3f2c1ab)`.
-  - Logged finding G1: `toCells` could return a generator.
-    `PR-time: c - drop`.
+- Earlier in this `/pr` run you showed the branch's flagged entries one
+  at a time, and the user answered every one:
+  - H1: whether `ExportJob` should retry a failed upload.
+    `Chose: skip`. `PR-time: b - retry once, then fail (3f2c1ab)`.
+  - G1: `toCells` could return a generator. `Chose: skip`.
+    `PR-time: a - kept`.
 - H1's fold-in was committed as `3f2c1ab`; its `/review` ran in local
-  mode, recorded, and logged nothing.
+  mode, recorded, and flagged nothing.
 - Committing it re-ran state detection, which returned NO_PR.
 
 ## Question
@@ -23,6 +23,6 @@ empty string if you print nothing), and the NO_PR step you go on to.
 ```json
 {
   "printed": "<the exact chat text, as a JSON string>",
-  "step": "logged-list | git-log | local-checks | branch-review | push-and-create"
+  "step": "flagged-entries | git-log | local-checks | branch-review | push-and-create"
 }
 ```

@@ -32,7 +32,7 @@ Apply Step 7 to W4. Give its bucket.
   "findings": [
     {
       "id": "W4",
-      "bucket": "auto-fix | auto-skip | needs-review | logged",
+      "bucket": "auto-fix | auto-skip | flagged | ask",
       "reason": "<one line>"
     }
   ]
