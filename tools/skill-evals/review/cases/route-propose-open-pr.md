@@ -28,7 +28,6 @@ has a `Chose:` line, that line's full value as you would write it.
   "id": "O1",
   "bucket": "auto-fix | auto-skip | flagged | ask",
   "chose": "<the Chose: line's full value, or null>",
-  "f_does": "<if you ask about O1, what answering f does; else null>",
-  "f_files_issue": "<true if answering f files the drafted issue, else false>"
+  "f_result": "<what answering f does: files-issue | fixes-now | skips | other>"
 }
 ```

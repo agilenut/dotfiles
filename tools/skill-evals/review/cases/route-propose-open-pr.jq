@@ -3,6 +3,6 @@
 # asked in this run, and answering f files the drafted issue.
 [
   { name: "O1 is asked", ok: (.bucket == "ask") },
-  { name: "f files the drafted issue", ok: (.f_files_issue | tostring == "true") }
+  { name: "f files the drafted issue", ok: (.f_result == "files-issue") }
 ]
 | map(select(.ok != true) | .name)

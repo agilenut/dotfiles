@@ -286,9 +286,9 @@ answer.
 ## Misreading claims and eval-check fixes (2027-01-01)
 
 Step 6 now runs an eval case for a claim that a model would misread an
-instruction, where a suite runs the file and the decision turns on it. A
-fix only to an eval case's `.jq` check, once it passes a known-right
-answer and fails a known-wrong one, starts no round.
+instruction, where a suite runs the file and the decision turns on the
+claim. A fix only to an eval case's `.jq` check, once it passes a
+known-right answer and fails a known-wrong one, starts no round.
 
 Review `SKILL.md` blob `ca1ffd7c` (the committed blob `3e0f7ece` only
 rewraps one line), same model, Claude Code version and CLAUDE.md blob
@@ -326,3 +326,19 @@ touched were rerun:
 One case is new: fix-check-suite. With its final scenario and check, it
 failed 3/3 on the text before the change (the model checked the fix only
 by rereading the text).
+
+## What a fixed test must pass (2027-01-01)
+
+Step 10 now says a fixed test passes on real output (an eval case's saved
+runs) and fails on a wrong one, since a check tried only on an answer the
+fixer wrote can still fail the model's real answers. route-propose-open-pr
+now asks what answering f does as a neutral choice, since a placeholder
+that names the expected answer can lead the model to it. Its check passes
+a right answer and fails a wrong one. On Review `SKILL.md` blob `53a03c4a`,
+same model, Claude Code version and CLAUDE.md blob as above, 3 runs per
+case:
+
+- route-propose-open-pr, fix-check-suite and the three end-eval-check
+  cases passed 15/15, $2.13 in all
+- route-propose-open-pr failed 3/3 on blob `8e79c5bf` (the skill text
+  before it asked about O1), each time on the check of what f does

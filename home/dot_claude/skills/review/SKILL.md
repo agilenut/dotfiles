@@ -746,15 +746,15 @@ _Apply the auto-fixes; check each before keeping it._
    - Give the fix every check that fits it, since an unchecked fix is
      what the next round finds:
      - Code: the matching verifier.
-     - A test fix, an eval case's `.jq` check included: it passes, and
-       fails on a wrong result (a wrong answer, or the code's bug put
-       back).
-     - Text, instructions included: each fact it states is true,
-       checked against the source, and the passage still fits the whole
-       document and its purpose and size, giving its reader what they
-       need to act correctly and nothing more. A clearer principle or
-       goal, or a cut, is often the better fix. Add an edge case only
-       when it's likely or has happened.
+     - A test fix, an eval case's `.jq` check included: it passes on
+       real output (a case's saved runs) and fails on a wrong one (a
+       wrong answer, or the bug put back).
+     - Text, instructions included: each fact it states matches its
+       source, and the passage still fits the whole document and its
+       purpose and size, giving its reader what they need to act
+       correctly and nothing more. A clearer principle or goal, or a cut,
+       is often the better fix. Add an edge case only when it's likely or
+       has happened.
      - An instruction an eval suite runs, also: that suite's cases for
        the behavior the fix touches, if any.
    - On failure, finish the fix: the error usually shows what it missed.
