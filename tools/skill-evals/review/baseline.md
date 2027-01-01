@@ -302,3 +302,27 @@ route-misread-mixed, end-eval-check-only, end-eval-check-unverified and
 end-eval-check-scenario. On the text before the change, end-eval-check-only
 failed 3/3 and route-misread-untested failed 5 of 9 (the model judged the
 claim true and edited the text first).
+
+## Every check that fits each fix (2027-01-01)
+
+Step 10 now gives every fix each check that fits it before keeping it.
+Code gets its verifier. A test fix passes and is shown to fail on a
+wrong result. Text, instructions included, is read for true facts and
+fit. An instruction an eval suite runs also gets that suite's cases. The
+round rule says a fix only to a test's assertions changes no behavior
+once Step 10 checked it.
+
+Review `SKILL.md` blob `8dd455d0`, same model, Claude Code version and
+CLAUDE.md blob as above, 3 runs per case: all 41 cases passed 3/3,
+$17.68 in all. The review of this change then rewrote the rule from one
+check per kind to every check that fits, pointed Steps 9 and 12 at
+those checks, and cut wording. The cases for the behavior each fix
+touched were rerun:
+
+- on blob `a734a7f5`: the three end-eval-check cases, 9/9
+- on blob `5fe2993e`, the one committed: fix-check-suite,
+  flags-foundational and dialog-pause, 9/9
+
+One case is new: fix-check-suite. With its final scenario and check, it
+failed 3/3 on the text before the change (the model checked the fix only
+by rereading the text).
