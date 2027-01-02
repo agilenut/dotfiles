@@ -128,7 +128,9 @@ another round is due (Step 14):
 - A fix **changes behavior** when it changes what the code or
   instructions do. Formatting, a rename, a typo, and other mechanical
   edits don't. A rewrite of an instruction a model or person follows
-  does, even when it reads as rewording.
+  does, even when it reads as rewording. A fix only to a test's
+  assertions (an eval case's `.jq` check is one) doesn't, once Step 10
+  checked it.
 - A finding **would break** something when a one-line scenario shows a
   wrong result if it were left as is: a bug or wrong output, a security
   hole or unreviewed work getting pushed, a needless stop for the user,
@@ -342,10 +344,6 @@ For each reviewer, in order:
    `Reviewer <name> failed to produce output after retry; findings unavailable.`
    and continue with the others.
 
-The structure is what decides, not the byte count. Salvage entries are
-monitoring data: if salvages recur across runs, the reviewer agent's
-prompt needs updating.
-
 ## Step 5: Build Atomic Findings
 
 _Extract bullets from reviewer reports; merge the same finding across
@@ -407,14 +405,19 @@ whether it matters, so check both:
    offset when a long page cuts off. Put the URL and the quote in
    `Code reality:`; the quote then decides `yes` or `no` like any other
    citation. Check a fact only when Step 7's decision turns on it, and
-   reuse a page you already fetched for later findings that cite the same
-   fact, since each fetch costs time and tokens.
-5. `Verified: unconfirmed` means you couldn't settle the outside fact
+   reuse pages already fetched.
+5. **Claims that a model would misread an instruction**, where an eval
+   suite runs the file and Step 7's decision turns on the claim: before
+   deciding, run a case for its scenario in a suite folder outside the
+   repo (copy the suite's `preamble.md`), since your reading is as
+   unchecked as the reviewer's. Passing runs →
+   `Verified: no - premise doesn't hold`, citing them.
+6. `Verified: unconfirmed` means you couldn't settle the outside fact
    from current docs: no model to look up, a page that won't load, a
    denied fetch (don't retry it another way), or docs that don't address
    it. Name what stopped you. Doubt about a reviewer's reasoning is not
    this; it is a hesitant call in Step 7.
-6. **Commit-message findings** cite the commit-message draft or a commit
+7. **Commit-message findings** cite the commit-message draft or a commit
    hash. Verify a hash against `git log -1 --format=%B <hash>`.
 
 ## Step 7: Decide Where Each Finding Goes
@@ -703,7 +706,7 @@ Heads up - this is foundational. If you take it, items #X, #Y, #Z may
 not apply; I'll re-evaluate them after your decision.
 ```
 
-- **Accepted** → apply the fix now (Edit, then Step 10's verifier and
+- **Accepted** → apply the fix now (Edit, then Step 10's checks and
   failure rule) and set `Status: fixed (user-confirmed)`, or
   `fixed (user freeform)`. Step 12 holds its fixes until the last
   answer, but this one can't wait: re-checking its dependents and running
@@ -717,7 +720,7 @@ summary line before Step 10.
 
 ## Step 10: Apply Auto-Fixes
 
-_Apply the auto-fixes; verify each with a build or a targeted test._
+_Apply the auto-fixes; check each before keeping it._
 
 1. **Resolve the verifier commands first**: build for non-test fixes,
    targeted test for test fixes. Take the first that applies:
@@ -727,42 +730,43 @@ _Apply the auto-fixes; verify each with a build or a targeted test._
         `npx vitest run <file>` (or similar)
       - `*.csproj` → `dotnet build -v quiet` /
         `dotnet test --filter <TestClass>`
-      - `pyproject.toml` → no compile typically; `pytest <path>` for tests
-      - markdown-only diff → no build/test; the text-fix check below is
-        its verifier
+      - `pyproject.toml` → no build; `pytest <path>` for tests
+      - markdown-only diff → no build; see the checks below
    3. The repo's own checks, found the way the `pr` skill's
       Reference: Local Checks finds them
    4. None detected → ask, since a fix with no verifier is unchecked:
       `No <build|test> command detected. Options: (a) name a command, (b) skip and verify manually, (c) abort auto-fix. a/b/c?`
-2. **Test fix or not**: a file path containing `/test`, `_test.`,
-   `.spec.`, `.test.`, `Tests/`, `tests/`, or matching the project's
-   conventions is a test fix; anything else is a non-test fix.
+2. **Test fix or not**: a fix to a test file, by its path or the
+   project's conventions, is a test fix.
 3. For each auto-fix, and each flagged finding whose `Chose:` is `fix`:
 
    - Apply it with `Edit` (the edit stays unstaged).
    - Set `Status: fixed (auto)`, moving an auto-fix into triage
      `## Auto-fixed`. A flagged fix stays in `## Flagged`.
-   - Run the matching verifier. A text fix (docs, comments, skills,
-     prompts, commit messages) is checked before it is kept, as a build
-     checks code:
-     - Each fact the new text states is true. Check it against the
-       source: read the file, or run the command where that's allowed.
-     - The passage still fits the whole document and its purpose and
-       size, and it gives its reader what they need to act correctly,
-       and nothing more. A clearer principle or goal, or a cut, is
-       often the better fix. Add an edge case only when it's likely or
-       has actually happened.
-   - On failure, finish the fix: the error usually shows what it missed
-     (a caller not renamed, an import). If the change can't pass as
-     written, make it work another way that keeps what was agreed, and
-     note what changed in the triage entry. Finishing is for completing
-     the agreed change. When the failure turns up a fact that could
-     change the user's decision (the fix reaches further than they
-     agreed, changes behavior they didn't approve, or conflicts with
-     other code), undo it and ask instead, with that fact on the card,
-     after the other questions. When no working version keeps what was
-     agreed, undo it without asking and set
-     `Status: not applied (fix failed: <reason>)`; the final summary
+   - Give the fix every check that fits it, since an unchecked fix is
+     what the next round finds:
+     - Code: the matching verifier.
+     - A test fix, an eval case's `.jq` check included: it passes on
+       real output (a case's saved runs) and fails on a wrong one (a
+       wrong answer, or the bug put back).
+     - Text, instructions included: each fact it states matches its
+       source, and the passage still fits the whole document and its
+       purpose and size, giving its reader what they need to act
+       correctly and nothing more. A clearer principle or goal, or a cut,
+       is often the better fix. Add an edge case only when it's likely or
+       has happened.
+     - An instruction an eval suite runs, also: that suite's cases for
+       the behavior the fix touches, if any.
+   - On failure, finish the fix: the error usually shows what it missed.
+     If the change can't pass as written, make it work another way that
+     keeps what was agreed, and note what changed in the triage entry.
+     Finishing is for completing the agreed change. When the failure
+     turns up a fact that could change the user's decision (the fix
+     reaches further than they agreed, changes behavior they didn't
+     approve, or conflicts with other code), undo it and ask instead,
+     with that fact on the card, after the other questions. When no
+     working version keeps what was agreed, undo it without asking and
+     set `Status: not applied (fix failed: <reason>)`; the final summary
      lists it. For a flagged fix, undoing and asking moves its entry to
      `## Ask` with `Status: pending` and its `Chose:` as the
      recommendation; undoing without asking sets its `Chose:` to
@@ -887,7 +891,7 @@ In severity order, for each `accepted (fix pending)` entry:
 
 1. Re-read the target lines (an earlier fix in this pass may have moved
    or changed them), then apply via Edit.
-2. Run the verifier per Step 10, with its failure rule.
+2. Check it per Step 10 item 3, with its failure rule.
 3. Pass → `Status: fixed (user-confirmed)`, or `fixed (user freeform)`
    for a freeform fix.
 
@@ -1197,9 +1201,7 @@ as the last chat output of the round._
    CLAUDE.md rule or plan Decision and that wasn't asked, so
    the user can update a rule that is out of date.
    Descriptors are short (≤6 words) and say the action or content:
-   `typo in error msg`, `missing using directive`,
-   `matches review-preference`, `parameterize SqlCommand`,
-   `covered by middleware upstream`.
+   `typo in error msg`, `parameterize SqlCommand`.
 
    PR mode appends:
 
